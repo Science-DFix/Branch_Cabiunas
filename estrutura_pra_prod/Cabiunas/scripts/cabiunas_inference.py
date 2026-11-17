@@ -88,9 +88,22 @@ def corte_valido(df, dias_pedidos: int):
 
 
 # ══════════════════════════════════════════════════ 1. carregar dados
+BLOCO_LEITURA = 20_000      # linhas do CSV por bloco (~7 d do export de 30 s)
+
+
 def carregar_dados(csv_path) -> pd.DataFrame:
-    """CSV com a 1ª coluna de timestamp (UTC); as demais são as tags."""
-    df = pd.read_csv(csv_path, index_col=0, parse_dates=[0])
+    """CSV com a 1ª coluna de timestamp (UTC); as demais são as tags.
+
+    Lê em blocos e passa cada bloco pelo mesmo `to_numeric(errors="coerce")` de
+    `preparar_grade`: o texto que o PI grava no lugar do valor ("Comm Fail",
+    "Out of Serv", "I/O Timeout") já sai daqui como NaN. Lido de uma vez, o export
+    com texto quebra ou pesa: no pandas 3.0, texto na ÚLTIMA coluna (RUNNING_A)
+    derruba o `read_csv` com IndexError; no 2.x, a coluna vira `object` (90 d de
+    30 s: pico de 877 MB, contra 513 MB em blocos). A grade de `preparar_grade` sai
+    idêntica: o texto viraria NaN lá de qualquer jeito."""
+    blocos = pd.read_csv(csv_path, index_col=0, parse_dates=[0],
+                         chunksize=BLOCO_LEITURA, low_memory=False)
+    df = pd.concat([b.apply(pd.to_numeric, errors="coerce") for b in blocos])
     if df.index.tz is None:
         df.index = df.index.tz_localize("UTC")
     else:

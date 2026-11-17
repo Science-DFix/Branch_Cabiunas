@@ -120,7 +120,10 @@ def _ler_historico(caminho) -> pd.DataFrame:
     if c.suffix.lower() in (".parquet", ".pq"):
         g = pd.read_parquet(c)
     elif c.suffix.lower() == ".csv":
-        g = pd.read_csv(c, index_col=0, parse_dates=[0])
+        # a leitura da inferência: em blocos, texto do PI -> NaN já na leitura
+        # (lido de uma vez, texto na última coluna derruba o pandas 3.0)
+        from cabiunas_inference import carregar_dados
+        g = carregar_dados(c)
     else:
         raise ValueError(f"formato não suportado: {c.suffix} (use .parquet ou .csv)")
     if g.index.tz is None:
