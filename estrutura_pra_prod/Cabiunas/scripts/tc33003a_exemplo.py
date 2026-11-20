@@ -14,10 +14,16 @@ resto é aquecimento, e não é opcional — ver o cabeçalho do módulo.
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-import pandas as pd
+# Uma thread de BLAS: mesma saída byte a byte e menos CPU (J14). Tem de vir antes de
+# importar o numpy. Quem já definiu a variável no ambiente prevalece.
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
+
+import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cabiunas_inference as ci
@@ -99,6 +105,16 @@ def main() -> int:
         print(f"        AVISO: {diag['mensagem']}")
         print(f"               tags mortas: {', '.join(diag['tags_mortas'])}")
 
+    # Estado da saída: plena, aquecendo, degradada ou indisponível. O critério é contar as
+    # posições estáveis que a base do vb tem, não os dias da entrada. Não muda o alarme:
+    # diz o que a tela pode afirmar. Ver `estado_saida` no módulo.
+    estaveis = ci.instantes_estaveis(df)
+    estado = ci.estado_saida(ci.posicoes_base_vb(estaveis, df.index[-1]),
+                             validade=erro, diagnostico=diag)
+    plena = ci.base_vb_cheia_desde(estaveis)
+    estado["plena_desde"] = None if plena is None else plena.strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"        estado da saída: {estado['estado'].upper()} ({estado['motivo']})")
+
     # O baseline ainda representa os sensores? Não muda alarme; avisa a equipe.
     # Ver `monitor_drift` no módulo.
     drift = ci.monitor_drift(modelos, df)
@@ -150,7 +166,7 @@ def main() -> int:
         alvo.write_text(json.dumps(
             ci.contrato_dashboard(modelos, res, desde=corte, proc=proc,
                                   series=a.json_series, diagnostico=diag,
-                                  drift=drift),
+                                  drift=drift, estado=estado),
             indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"        contrato do dashboard: {alvo.name}")
     return 0

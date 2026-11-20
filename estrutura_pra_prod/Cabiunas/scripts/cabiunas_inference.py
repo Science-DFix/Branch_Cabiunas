@@ -1006,6 +1006,90 @@ def monitor_drift(modelos: list[dict], df: pd.DataFrame) -> dict:
                 **manut)
 
 
+# ══════════════════════════════════════════════════ 5d. estado da saída
+# A base do vb conta POSIÇÕES ESTÁVEIS, não dias. São as 12.000 da base mais as 720 da
+# guarda, contadas antes do bloco de 6 h (ver `_z_vibracao`). Com menos de 3.000 + 720
+# a sonda não opina. Entre isso e 12.720, opina contra uma base truncada.
+# Contar dias de calendário não mede isso, porque a operação varia. Na régua
+# (02/2025–04/2026), 60 d nunca ficaram abaixo de 12.720 posições (mínimo de 15.436, em
+# 16/06/2025). Depois da parada de jun–ago/2024, nem 90 d tinham a base cheia até
+# meados de setembro.
+VB_POSICOES_OPINA = int(VB_HORAS_BASE * POR_HORA * VB_FRACAO_BASE_MIN) + int(VB_GUARDA_H * POR_HORA)
+VB_POSICOES_PLENA = int(VB_HORAS_BASE * POR_HORA) + int(VB_GUARDA_H * POR_HORA)
+ESTADOS_SAIDA = ("indisponivel", "degradada", "aquecendo", "plena")
+
+
+def instantes_estaveis(df: pd.DataFrame) -> pd.DatetimeIndex:
+    """Os instantes estáveis da entrada, na grade de 2 min. São os que entram na base do vb."""
+    g = _grade(df)
+    _, estavel, _, _ = _mascara(g)
+    return g.index[estavel.to_numpy()]
+
+
+def _bloco_vb(quando: pd.Timestamp) -> pd.Timestamp:
+    passo = pd.Timedelta(hours=VB_PASSO_H)
+    return EPOCA + ((pd.Timestamp(quando) - EPOCA) // passo) * passo
+
+
+def posicoes_base_vb(estaveis: pd.DatetimeIndex, quando: pd.Timestamp) -> int:
+    """Quantas posições estáveis a referência do vb tem antes do bloco de 6 h que contém `quando`.
+
+    `estaveis` é:
+      · no lote, `instantes_estaveis(entrada)`;
+      · no motor com estado, `MotorEstado.buf.index`. O buffer guarda até 26.000
+        posições, então a contagem satura acima de 12.720."""
+    return int(estaveis.searchsorted(_bloco_vb(quando), side="left"))
+
+
+def base_vb_cheia_desde(estaveis: pd.DatetimeIndex) -> pd.Timestamp | None:
+    """No lote, o primeiro instante a partir do qual a base do vb está cheia dentro da entrada.
+
+    Antes dele, a saída do lote está em aquecimento. Devolve None se a entrada inteira
+    não chega a 12.720 posições. Não vale para o buffer do motor, que é truncado."""
+    if len(estaveis) < VB_POSICOES_PLENA:
+        return None
+    return _bloco_vb(estaveis[VB_POSICOES_PLENA - 1]) + pd.Timedelta(hours=VB_PASSO_H)
+
+
+def estado_saida(posicoes: int, validade: str | None = None,
+                 diagnostico: dict | None = None) -> dict:
+    """O estado da saída, para a tela não apresentar como validado o que não é.
+
+    Há quatro estados. Vale o primeiro da lista que se aplica:
+
+      indisponivel  bundle vencido (código 2), entrada cega (código 3) ou base do vb
+                    com menos de VB_POSICOES_OPINA posições estáveis. Sem o vb, o
+                    detector acha 2 dos 8 trips em vez de 7 (J11), e a saída pareceria
+                    normal.
+      degradada     família de sensores incompleta (`diagnostico_entrada` devolve
+                    "degradado"). O detector segue pelos canais restantes, com resultado
+                    diferente do validado.
+      aquecendo     base do vb entre VB_POSICOES_OPINA e VB_POSICOES_PLENA. O detector
+                    opina, mas contra base truncada (J12: 8/8 com 15 a 19 FP, contra 9).
+                    Não tratar como plena.
+      plena         base do vb cheia.
+
+    `validade` é a mensagem de `checa_validade` (None se o bundle está em dia).
+    Esta função não para a execução nem muda o alarme. Só diz o que a tela pode afirmar."""
+    ver = (diagnostico or {}).get("veredito")
+    if validade:
+        est, motivo = "indisponivel", f"bundle vencido (código 2): {validade}"
+    elif ver == "cego":
+        est, motivo = "indisponivel", f"entrada cega (código 3): {diagnostico.get('mensagem', '')}"
+    elif posicoes < VB_POSICOES_OPINA:
+        est, motivo = "indisponivel", (f"a base do vb tem {posicoes} posições estáveis; "
+                                       f"o vb só opina a partir de {VB_POSICOES_OPINA}")
+    elif ver == "degradado":
+        est, motivo = "degradada", diagnostico.get("mensagem", "família de sensores incompleta")
+    elif posicoes < VB_POSICOES_PLENA:
+        est, motivo = "aquecendo", (f"a base do vb tem {posicoes} das {VB_POSICOES_PLENA} "
+                                    f"posições estáveis")
+    else:
+        est, motivo = "plena", "base do vb cheia"
+    return {"estado": est, "motivo": motivo, "posicoes_base_vb": int(posicoes),
+            "posicoes_para_opinar": VB_POSICOES_OPINA, "posicoes_para_plena": VB_POSICOES_PLENA}
+
+
 # ══════════════════════════════════════════════════ 6. contrato do dashboard
 SINAIS_DESCRICAO = {
     "t": ("Resíduo PCA — temperatura",
@@ -1024,7 +1108,8 @@ def contrato_dashboard(modelos: list[dict], res: pd.DataFrame,
                        proc: pd.DataFrame | None = None,
                        series: bool = False,
                        diagnostico: dict | None = None,
-                       drift: dict | None = None) -> dict:
+                       drift: dict | None = None,
+                       estado: dict | None = None) -> dict:
     """O que o dashboard consome: um dicionário JSON-serializável.
 
     Não é o CSV com outro nome. O CSV é a série; isto é o que a tela precisa
@@ -1037,6 +1122,8 @@ def contrato_dashboard(modelos: list[dict], res: pd.DataFrame,
         detector está cego mente por omissão, e esse é o erro mais caro que um
         painel de preditiva comete;
       · a VALIDADE do bundle. Vencido, o número na tela não vale;
+      · o ESTADO DA SAÍDA (`estado_saida`): plena, aquecendo, degradada ou
+        indisponível. Só a plena é o detector validado;
       · os EPISÓDIOS, que é como a operação lê — um alarme por linha, não ponto
         a ponto.
 
@@ -1120,6 +1207,9 @@ def contrato_dashboard(modelos: list[dict], res: pd.DataFrame,
             "passo_segundos": 120,
             "horas": round(horas_janela, 1),
         },
+
+        # Plena, aquecendo, degradada ou indisponível. Ver `estado_saida`.
+        "estado_saida": estado or {"estado": "nao_avaliado"},
 
         # A tela TEM de mostrar isto. "normal" com o detector cego é mentira.
         "observabilidade": {
