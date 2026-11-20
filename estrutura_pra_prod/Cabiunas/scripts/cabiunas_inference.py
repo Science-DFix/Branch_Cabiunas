@@ -497,6 +497,13 @@ def preprocessar(modelos, df: pd.DataFrame, trips=None) -> pd.DataFrame:
     if isinstance(modelos, dict):
         modelos = [modelos]
     g = _grade(df)          # a grade do treino -- ver `preparar_grade`
+    # Uma tag que falta como COLUNA vira coluna vazia, o mesmo que uma tag sem dado: o
+    # canal dela degrada (ver `diagnostico_entrada`). Sem isto, a coluna ausente derrubava
+    # a execução com KeyError no `_recon_pca`, em vez de cair em "degradado".
+    faltam = sorted({c for m in modelos for f in tags_exigidas([m]).values() for c in f}
+                    - set(g.columns))
+    if faltam:
+        g = g.assign(**{c: np.float32(np.nan) for c in faltam})
     mask, estavel, partida, op = _mascara(g)
     det = modelos[-1]["detector"]
 
