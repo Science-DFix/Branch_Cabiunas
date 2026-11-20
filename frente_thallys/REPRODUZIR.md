@@ -2,7 +2,12 @@
 
 Os testes J1 a J15 sustentam o documento `tc33003a-resposta-da-equipe-de-modelos.md` (versão de 14/11/2026). Cada
 script tem no docstring o pré-registro (perguntas, desenho, expectativas, critério), commitado antes de rodar, e o
-resultado registrado depois. O registro cronológico está em `DIARIO_DE_BORDO.md`, na raiz do repositório.
+resultado registrado depois. O registro cronológico está em `DIARIO_DE_BORDO.md`, nesta pasta.
+
+> **Neste repositório** (`SIMPred-Petrobras/cabiunas-models`), o motor com estado e o teste de equivalência ficam no
+> pacote: `estrutura_pra_prod/Cabiunas/scripts/motor_estado.py` e `teste_equivalencia.py`, sem alteração em relação
+> ao `frente_thallys/motor_estado/` do 4b55a50. O pacote é o da `feat/pacote-consolidado` com a leitura em blocos do
+> `carregar_dados` (8364998). Com o e17bf27, o pandas 3 não lê o export com texto do PI na última coluna.
 
 ## Versões exatas
 
@@ -19,7 +24,7 @@ resultado registrado depois. O registro cronológico está em `DIARIO_DE_BORDO.m
 **1. Só o motor com estado, com os seus dados (sem ClearML).** É o caminho para conferir a entrega de referência:
 
     pip install pandas numpy pyarrow
-    python frente_thallys/motor_estado/teste_equivalencia.py --pacote <pasta Cabiunas> --csv <export de 30 s> \
+    python estrutura_pra_prod/Cabiunas/scripts/teste_equivalencia.py --pacote <pasta Cabiunas> --csv <export de 30 s> \
         [--reinicio] [--procs 8] [--inicio AAAA-MM-DD] [--fim AAAA-MM-DD]
 
 Ele compara o motor com o lote de 60 d a cada 6 h (mais o instante de cada trip) e sai com código 0 se forem iguais

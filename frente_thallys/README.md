@@ -5,8 +5,9 @@ Só o necessário para reproduzir os testes J1 a J15 que sustentam a resposta da
 
 - **Comece por `frente_thallys/REPRODUZIR.md`:** versões exatas, Datasets do ClearML, três formas de rodar e a tabela
   dos testes.
-- **Motor com estado (entrega de referência):** `frente_thallys/motor_estado/` (`motor_estado.py` e
-  `teste_equivalencia.py`, que roda sozinho com `--pacote` e `--csv`).
+- **Motor com estado (entrega de referência):** neste repositório, no pacote:
+  `estrutura_pra_prod/Cabiunas/scripts/motor_estado.py` e `teste_equivalencia.py`, que roda sozinho com `--pacote` e
+  `--csv`.
 - **Pré-registro e resultado** de cada teste estão no docstring do próprio script (`frente_thallys/jN_*.py`).
 - **Registro cronológico:** `DIARIO_DE_BORDO.md` (seção 5; as entradas "frente Thallys"). O diário é o da frente
   OCSVM inteira e foi copiado como está.

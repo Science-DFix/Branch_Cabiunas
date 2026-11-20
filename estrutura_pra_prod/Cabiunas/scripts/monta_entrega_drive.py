@@ -12,7 +12,8 @@ O QUE ELE FAZ. Copia para uma pasta nova, deixando a original intacta:
   · dados/<periodo>/ — só o CSV consolidado
   · modelos/ — os bundles, SEM os .pkl (ver abaixo)
   · documentos/ — os relatórios da entrega + a documentação de integração
-  · scripts/ — o módulo, o exemplo, o retreino e a manutenção
+  · scripts/ — o módulo, o exemplo, o retreino, o motor com estado (com o
+    teste de equivalência) e a manutenção
   · README.md na raiz do equipamento
 
 A cópia sai em `<destino>/Cabiunas/TC-33003A/`, com o nível do equipamento que a
@@ -57,6 +58,7 @@ RELATORIOS = {
 }
 
 SCRIPTS = ("cabiunas_inference.py", "tc33003a_exemplo.py", "constroi_bundle.py",
+           "motor_estado.py", "teste_equivalencia.py",
            "migra_bundle_json.py", "monta_entrega_drive.py",
            "requirements.txt", "README.md")
 

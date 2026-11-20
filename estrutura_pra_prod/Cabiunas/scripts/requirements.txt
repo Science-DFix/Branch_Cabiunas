@@ -10,5 +10,6 @@
 numpy>=2.4,<3
 pandas>=3.0,<4
 scikit-learn>=1.8,<1.9
-pyarrow>=16            # OPCIONAL: só se o histórico vier em parquet.
-                       # Com o CSV de dados/ o constroi_bundle.py dispensa.
+pyarrow>=16            # o motor com estado grava e relê o estado em parquet
+                       # (motor_estado.py); o lote e o constroi_bundle.py com o
+                       # CSV de dados/ dispensam.

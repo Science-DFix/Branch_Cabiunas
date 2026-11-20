@@ -52,7 +52,7 @@ import j1_janela_entrada as j1      # noqa: E402
 
 NOME = "frente_thallys | J15 motor com estado como módulo (equivalência)"
 SAIDA = Path(tempfile.gettempdir()) / "j15_saida"
-TESTE = AQUI / "motor_estado" / "teste_equivalencia.py"
+TESTE = AQUI.parent / "estrutura_pra_prod" / "Cabiunas" / "scripts" / "teste_equivalencia.py"   # o motor está no pacote
 
 
 def executa(local: bool, insumos: str | None, teste: bool):
