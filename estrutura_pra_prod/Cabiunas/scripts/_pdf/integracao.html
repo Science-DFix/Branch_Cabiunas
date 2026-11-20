@@ -130,14 +130,15 @@ section > h3:first-of-type{margin-top:0}
 
 <header>
   <div class="hd">
-    <span class="eyebrow">Petrobras · UTGCA Cabiúnas · SIMPred · 21/09/2026</span>
+    <span class="eyebrow">Petrobras · UTGCA Cabiúnas · SIMPred · 19/11/2026</span>
     <h1>Integração com o dashboard<br>Detector de trip do TC-33003A</h1>
     <p class="sub">O que já existe no pacote, o contrato entre o detector e a tela,
-      como a integração deve ser feita, e os sete itens que ainda faltam.</p>
+      como a integração deve ser feita, e os nove itens que ainda faltam.</p>
     <div class="chips">
       <span class="chip on">modelo 100% JSON</span>
       <span class="chip on">roda ponta a ponta</span>
-      <span class="chip hold">7 itens abertos</span>
+      <span class="chip on">lote ou motor com estado</span>
+      <span class="chip hold">9 itens abertos</span>
       <span class="chip">v2 · ponto de deploy</span>
     </div>
   </div>
@@ -160,13 +161,13 @@ section > h3:first-of-type{margin-top:0}
       <div class="n">numpy e pandas</div></div>
     <div><div class="v">9,5 s</div><div class="k">inferência</div>
       <div class="n">484 dias de entrada</div></div>
-    <div><div class="v">7</div><div class="k">itens abertos</div>
-      <div class="n">3 nossos · 3 engenharia · 1 operação</div></div>
+    <div><div class="v">9</div><div class="k">itens abertos</div>
+      <div class="n">4 nossos · 4 engenharia · 1 operação</div></div>
   </div>
 
   <p class="col" style="margin-top:18px">A recomendação do SIMPred é não entregar modelo
     em código fechado. Este documento registra o que foi feito para cumprir isso, o
-    contrato que a tela consome, três campos que o painel não pode omitir sem
+    contrato que a tela consome, quatro campos que o painel não pode omitir sem
     <strong>mentir por omissão</strong>, e o desenho recomendado da integração.</p>
 </section>
 
@@ -184,6 +185,9 @@ section > h3:first-of-type{margin-top:0}
       <tr><td>Registro de trips</td><td><code>registro_trips.csv</code></td><td>9 eventos</td></tr>
       <tr><td>Contrato do dashboard</td><td><code>contrato_dashboard()</code> · <code>--json</code></td><td>novo</td></tr>
       <tr><td>Diagnóstico da entrada</td><td><code>diagnostico_entrada()</code></td><td>novo</td></tr>
+      <tr><td>Estado da saída</td><td><code>estado_saida()</code> · campo <code>estado_saida</code></td><td>novo — plena / aquecendo / degradada / indisponível</td></tr>
+      <tr><td>Motor com estado</td><td><code>scripts/motor_estado.py</code></td><td>novo — equipe de modelos (J15); mesmo resultado que o lote de 60 d</td></tr>
+      <tr><td>Teste de equivalência</td><td><code>scripts/teste_equivalencia.py</code></td><td>novo — motor × lote, roda sozinho</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -239,14 +243,21 @@ section > h3:first-of-type{margin-top:0}
 
 <section>
   <div class="shead"><span class="eyebrow">Contrato</span><h2>Entrada</h2></div>
-  <p class="col">CSV com a 1ª coluna de timestamp UTC e as tags nas demais, grade de 2 min,
-    em <code>dados/&lt;ano_ini&gt;_&lt;ano_fim&gt;/data_&lt;ini&gt;_&lt;fim&gt;_raw.csv</code>.
-    São <strong>36 tags obrigatórias</strong> (14 de temperatura, 12 de pressão, 10 de
-    vibração; mancal e máscara reusam algumas), mais <code>RUNNING_A</code> e
-    <code>T5_AVG_A</code>.</p>
+  <p class="col">CSV com a 1ª coluna de timestamp UTC e as tags nas demais, em
+    <code>dados/&lt;ano_ini&gt;_&lt;ano_fim&gt;/data_&lt;ini&gt;_&lt;fim&gt;_raw.csv</code>.
+    A entrada preferida é o <strong>export de 30 s do PI</strong>: a grade de 2 min sai do
+    pacote, pela mediana de cada janela, igual à do treino. Uma grade de 2 min já pronta
+    também é aceita. O texto que o PI grava no lugar do valor (“Comm Fail”, “Out of
+    Serv”) vira NaN já na leitura.</p>
+  <p class="col">São <strong>37 tags obrigatórias</strong>: 14 de temperatura
+    (<code>T5_AVG_A</code> entre elas), 12 de pressão, 10 de vibração e
+    <code>RUNNING_A</code>. O mancal e a máscara reusam tags dessas famílias. Uma tag
+    ausente, como coluna ou sem dado, degrada o canal dela.</p>
 
   <div class="nota"><strong>Para reportar N dias, alimente N + 30.</strong> Os primeiros
-    30 dias de qualquer entrada são aquecimento da referência rolante de 400 h.</div>
+    30 dias de qualquer entrada são aquecimento da referência rolante de 400 h. A conta
+    exata é de posições estáveis, não de dias, e quem a faz é o campo
+    <code>estado_saida</code>.</div>
 
   <div class="tw"><table>
     <thead><tr><th>Dia desde o início da entrada</th><th class="n">Canal <code>vb</code> difere em</th></tr></thead>
@@ -288,6 +299,8 @@ section > h3:first-of-type{margin-top:0}
 <pre>{
   "schema": "simpred.cabiunas.tc33003a/1",
   "bundle": { "vence_em": "…", "dias_restantes": 29, "vencido": false },
+  "estado_saida": { "estado": "plena", "posicoes_base_vb": 55855,
+                    "plena_desde": "2025-12-11T12:00:00Z" },
   "observabilidade": {
       "fracao_vigiada": 0.5912,
       "criterio": "RUNNING_A &gt; 0.5 e T5_AVG_A &gt; 300 °C",
@@ -301,15 +314,21 @@ section > h3:first-of-type{margin-top:0}
   ]
 }</pre>
 
-  <div class="nota"><strong>O detector não guarda estado entre execuções.</strong> Cada
-    execução recalcula tudo a partir da janela — refratário e CUSUM inclusive. Não há banco,
-    checkpoint nem ordem obrigatória: mesma entrada, mesma saída. O preço é reprocessar 60+
-    dias toda vez, e isso custa 9,5 s para 484 dias.</div>
+  <div class="nota"><strong>O lote não guarda estado; o motor guarda, e dá o mesmo
+    resultado.</strong>
+    <p>O <code>tc33003a_exemplo.py</code> recalcula tudo a partir da janela, inclusive o
+    refratário e o CUSUM: mesma entrada, mesma saída, ao preço de reprocessar 60 dias
+    (0,41 s só de detector).</p>
+    <p>O <code>motor_estado.py</code> faz a mesma conta lendo só 3 dias por atualização. Por
+    equipamento, guarda o buffer do vb, 45 dias dos sinais e o último instante, em
+    ~3 MB.</p>
+    <p>O <code>teste_equivalencia.py</code> compara os dois: em 1.708 atualizações, deu
+    0 linhas diferentes, com e sem reinício.</p></div>
 </section>
 
 <section>
   <div class="shead"><span class="eyebrow">Requisito</span><h2>O que a tela tem de mostrar</h2></div>
-  <p class="col">Três campos que não são enfeite. Um painel de preditiva que os omite mente
+  <p class="col">Quatro campos que não são enfeite. Um painel de preditiva que os omite mente
     por omissão, e esse é o erro mais caro que um painel comete.</p>
 
   <h3>1 · <code>observabilidade.fracao_vigiada</code></h3>
@@ -350,6 +369,25 @@ section > h3:first-of-type{margin-top:0}
   <p class="col" style="margin-top:14px">Congelar o modelo custa duas detecções e
     <strong>quinze vezes</strong> as horas de alarme falso. O dashboard deve alertar a partir
     de ~15 dias restantes.</p>
+
+  <h3>4 · <code>estado_saida.estado</code></h3>
+  <p class="col">Diz se a saída é o detector validado. Vale o primeiro estado da lista que
+    se aplica:</p>
+  <div class="tw"><table>
+    <thead><tr><th>Estado</th><th>Quando</th><th>A tela mostra</th></tr></thead>
+    <tbody>
+      <tr><td><code>indisponivel</code></td><td>bundle vencido (código 2), entrada cega (código 3), ou base do vb com menos de <strong>3.720</strong> posições estáveis</td><td>detector indisponível, nunca “normal”</td></tr>
+      <tr><td><code>degradada</code></td><td>família de sensores incompleta</td><td>o resultado, marcado como degradado</td></tr>
+      <tr><td><code>aquecendo</code></td><td>base do vb entre 3.720 e <strong>12.720</strong> posições estáveis</td><td>o resultado, marcado como aquecimento</td></tr>
+      <tr class="destaque"><td><code>plena</code></td><td>base do vb cheia</td><td>o resultado validado</td></tr>
+    </tbody>
+  </table></div>
+  <p class="col" style="margin-top:14px">Sem o vb, o detector acha 2 dos 8 trips, contra 7
+    (J11), e a saída parece normal. Com a base truncada, acha 8 de 8, mas com 15 a 19
+    falsos positivos, contra 9 (J12). O pacote continua votando nos dois casos; o estado é
+    o que impede a tela de apresentar isso como validado. <strong>A conta é de posições
+    estáveis, não de dias:</strong> na régua, 60 dias sempre bastaram, mas depois da parada de
+    jun–ago/2024 nem 90 dias bastavam.</p>
 </section>
 
 <section>
@@ -357,51 +395,78 @@ section > h3:first-of-type{margin-top:0}
   <p class="col">Esta seção é recomendação, não contrato. É o desenho que eu
     defenderia numa revisão de projeto, com o motivo de cada escolha.</p>
 
-  <h3>Um job em lote, não um serviço</h3>
-  <p class="col">A tentação é expor o detector como API e chamar a cada leitura nova.
-    Não faça. O detector <strong>não guarda estado</strong>: cada execução repontua a
-    janela inteira, e é isso que o torna reproduzível e auditável. Um serviço com estado
-    interno introduz a única classe de bug que hoje não existe — divergência entre o que
-    a tela mostra e o que o modelo calcularia se rodasse de novo.</p>
-  <p class="col">Um job em lote que lê o historiador, roda o script e grava o resultado
-    é o suficiente, e custa quase nada:</p>
+  <h3>Lote de 60 dias ou motor com estado: o mesmo resultado</h3>
+  <p class="col">Os dois caminhos dão o mesmo alarme. O que muda é quanto cada execução
+    lê, e isso decide se ela cabe no limite de <strong>1 milhão de células</strong> do
+    worker (<code>FEATURE_HISTORY_MAX_CELLS</code>), contado na grade de 2 min × 37 tags:</p>
   <div class="tw"><table>
-    <thead><tr><th>Janela de entrada</th><th class="n">Linhas</th><th class="n">Tempo</th><th class="n">Memória</th></tr></thead>
+    <thead><tr><th></th><th>Lote de 60 dias</th><th>Motor com estado</th></tr></thead>
     <tbody>
-      <tr><td>45 dias</td><td class="n">32.401</td><td class="n">0,31 s</td><td class="n">10 MB</td></tr>
-      <tr><td>60 dias</td><td class="n">43.201</td><td class="n">0,41 s</td><td class="n">13 MB</td></tr>
-      <tr class="destaque"><td>90 dias (recomendado)</td><td class="n">64.801</td><td class="n">0,74 s</td><td class="n">20 MB</td></tr>
-      <tr><td>484 dias</td><td class="n">348.481</td><td class="n">4,52 s</td><td class="n">109 MB</td></tr>
+      <tr><td>Lê por execução</td><td>60 d de bruto: <strong>1,6 M células</strong></td><td>3 d de bruto mais o estado: <strong>~409 mil</strong></td></tr>
+      <tr><td>Cabe em 1 M células</td><td>não (nenhum lote de 45 d ou mais cabe)</td><td>sim</td></tr>
+      <tr><td>Instalação e recuperação</td><td>—</td><td>60 d em 2 blocos de 30 d, ≤ 879 mil células cada (J9)</td></tr>
+      <tr><td>Reinício</td><td>recalcula a janela</td><td>relê o estado (~3 MB)</td></tr>
+      <tr><td>Detector por execução</td><td>0,41 s</td><td>0,21 s por atualização</td></tr>
     </tbody>
   </table></div>
-  <p class="col" style="margin-top:14px">Sem GPU, sem serviço dedicado, sem fila. Cabe
-    num contêiner de 256 MB.</p>
+  <p class="col" style="margin-top:14px">O lote é o caminho mais simples, e é reproduzível
+    por construção. O motor é o caminho que cabe no limite de 1 M. Um serviço com estado
+    introduz a única classe de bug que o lote não tem: a tela mostrar algo diferente do que
+    o modelo calcularia rodando de novo. Por isso:</p>
+  <ul class="col">
+    <li><strong>Rode o <code>teste_equivalencia.py</code> a cada versão do pacote.</strong>
+      O motor troca a <code>_z_vibracao</code>, que é uma função interna, enquanto roda.</li>
+    <li><strong>Quando algo do passado mudar, refaça a partir do ponto afetado</strong>
+      (J34, J6–J9):</li>
+  </ul>
+  <div class="tw"><table>
+    <thead><tr><th>Evento</th><th>O que fazer</th></tr></thead>
+    <tbody>
+      <tr><td>Reinício</td><td>reler o estado</td></tr>
+      <tr><td>Buraco ou dado atrasado</td><td>refazer desde o início do trecho</td></tr>
+      <tr><td>Correção até 17 d atrás</td><td>refazer pelo estado (~0,6 s)</td></tr>
+      <tr><td>Correção mais antiga</td><td>foto diária do estado e refazer em blocos de 30 d</td></tr>
+      <tr><td>Trip registrado tarde</td><td>refazer desde o trip − 7 d (ignorar: 11 FP contra 9)</td></tr>
+      <tr><td>Bundle novo ou atrasado</td><td>refazer desde o dia 1 do mês (ignorar 7 d de atraso perde um trip)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="col" style="margin-top:14px">Sem GPU, sem serviço dedicado, sem fila. Rode com
+    1 thread de BLAS (<code>OMP_NUM_THREADS=1</code>; o exemplo já faz isso): a saída é a
+    mesma, byte a byte, e o uso de CPU cai.</p>
 
-  <h3>Quantos dias alimentar: 90</h3>
-  <p class="col">A referência do <code>vb</code> precisa de 400 h <strong>estáveis</strong>,
-    e a máquina não fica de pé o tempo todo. Contei, ao longo de 2025–2026, quantas horas
-    estáveis cabem na janela anterior a cada instante:</p>
+  <h3>Quantos dias alimentar: 60</h3>
+  <p class="col">A referência do <code>vb</code> precisa de 12.720 posições
+    <strong>estáveis</strong> antes de cada bloco de 6 h, e a máquina não fica de pé o tempo
+    todo. A tabela conta, antes de cada instante, quantas dessas posições cabem em cada
+    janela:</p>
   <div class="tw"><table>
-    <thead><tr><th>Janela de entrada</th><th class="n">Mínimo de horas estáveis</th><th class="n">Tempo abaixo das 400 h exigidas</th></tr></thead>
+    <thead><tr><th>Janela</th><th class="n">Mínimo na régua (fev/2025–abr/2026)</th><th class="n">Abaixo de 12.720, na régua</th><th class="n">Abaixo, desde jun/2024</th></tr></thead>
     <tbody>
-      <tr><td>35 dias</td><td class="n">218 h</td><td class="n"><strong>10,9 %</strong></td></tr>
-      <tr><td>60 dias</td><td class="n">518 h</td><td class="n">0,0 %</td></tr>
-      <tr class="destaque"><td>90 dias</td><td class="n">1.152 h</td><td class="n">0,0 %</td></tr>
-      <tr><td>120 dias</td><td class="n">1.794 h</td><td class="n">0,0 %</td></tr>
+      <tr><td>35 dias</td><td class="n">6.447 (215 h)</td><td class="n"><strong>12,2 %</strong></td><td class="n">24,7 %</td></tr>
+      <tr><td>45 dias</td><td class="n">8.366 (279 h)</td><td class="n">4,9 %</td><td class="n">15,2 %</td></tr>
+      <tr class="destaque"><td>60 dias</td><td class="n">15.436 (515 h)</td><td class="n">0,0 %</td><td class="n">9,9 %</td></tr>
+      <tr><td>90 dias</td><td class="n">34.446 (1.148 h)</td><td class="n">0,0 %</td><td class="n">5,7 %</td></tr>
+      <tr><td>120 dias</td><td class="n">52.876 (1.763 h)</td><td class="n">0,0 %</td><td class="n">0,0 %</td></tr>
     </tbody>
   </table></div>
-  <p class="col" style="margin-top:14px">Uma entrada de 35 dias deixaria a referência
-    truncada <strong>um dia em cada nove</strong>. Conferido no pior ponto da série
-    (22/05/2025, 218 h estáveis nos 35 dias anteriores): com 35 dias o <code>vb</code>
-    erra por 1,54; de 45 dias em diante o resultado é exato. <strong>60 dias é o piso que
-    nunca falhou historicamente; 90 dá 2,9× de margem</strong> e custa 0,33 s a mais.</p>
+  <p class="col" style="margin-top:14px"><strong>Na régua, 60 e 90 dias dão o mesmo
+    resultado que o histórico inteiro, em todos os instantes, e 90 → 60 dias corta ~1/3
+    do custo.</strong> 45 dias dão o mesmo alarme, com o <code>vb</code> diferente na 6ª
+    casa decimal. Com 35 e 30 dias, o FP sobe de 9 para 14 e 16 (J1).</p>
+  <p class="col"><strong>Nenhuma janela fixa resolve uma parada longa.</strong> Depois da
+    parada de jun–ago/2024, os lotes de 60 e de 90 dias diferem do histórico inteiro de 01 a
+    18/09/2024 (o <code>vb</code> erra até 8,7). Nesse trecho, o <code>estado_saida</code>
+    diz <code>indisponivel</code> e depois <code>aquecendo</code>. Numa instalação nova
+    logo depois de uma parada longa, leia para trás, em blocos de 30 dias, até a base
+    ter 12.720 posições.</p>
 
   <h3>De quanto em quanto tempo: 15 minutos</h3>
   <p class="col">O limite não é computação — é quão rápido o alarme pode mudar. Um
     episódio precisa de <strong>120 min sustentados</strong> para nascer (60 se for forte),
     então rodar a cada 2 min não antecipa nada. Do outro lado, a menor antecedência já
     observada foi <strong>2,8 h</strong>: uma cadência horária gastaria 36 % dela só
-    esperando a próxima execução. Quinze minutos custa 0,74 s e gasta 9 %.</p>
+    esperando a próxima execução. Quinze minutos custa 0,41 s com 60 dias e gasta 9 %.
+    O motor dá o mesmo resultado que o lote com atualização a cada 6 h, 15 min e 2 min.</p>
   <div class="nota">Alinhe o disparo à grade de 2 min do historiador. Execuções fora da
     grade produzem a mesma resposta, mas a borda da janela anda, e isso dificulta comparar
     duas execuções quando alguém for investigar.</div>
@@ -430,6 +495,20 @@ section > h3:first-of-type{margin-top:0}
     notificar; <code>id</code> conhecido = atualizar</strong> (duração, força, canais,
     <code>em_curso</code>). Nunca notificar de novo pelo mesmo <code>id</code>.</p>
 
+  <h3>O que já foi mostrado não se reescreve</h3>
+  <p class="col">O lote repontua o passado com o registro de trips <strong>de hoje</strong>:
+    quando um trip entra no registro, a referência do <code>vb</code> deixa de fora a semana
+    antes dele, e o passado muda.</p>
+  <p class="col">Conferido no pacote: com o registro atual, o lote mostra um episódio de
+    03/11/2025 21:32 a 04/11/2025 03:52. Com os trips que se conheciam naquela hora, ele não
+    existe.</p>
+  <p class="col">A integração guarda cada episódio num <strong>registro que só
+    acrescenta</strong>, com <code>emitido_em</code> (a hora da execução que o viu primeiro).
+    Uma execução nova atualiza um episódio em curso, mas nunca apaga nem cria episódio no
+    passado já mostrado.</p>
+  <p class="col">Ao vivo, o alerta sai ~2 h depois do início que o lote atribui ao episódio
+    (~1 h nos fortes).</p>
+
   <h3>O que fazer quando o job falha</h3>
   <p class="col">Os três códigos de saída pedem donos diferentes. Nenhum deles é
     “tentar de novo e seguir”:</p>
@@ -451,6 +530,10 @@ section > h3:first-of-type{margin-top:0}
           máquina pode ter mudado de estado desde então</div></div>
       <span class="q">time de dados</span></div>
   </div>
+  <p class="col" style="margin-top:14px"><strong>Código 0 não quer dizer resultado
+    validado:</strong> leia o <code>estado_saida</code>. Com <code>indisponivel</code>, a tela
+    mostra o detector como indisponível. Com <code>aquecendo</code> ou
+    <code>degradada</code>, mostra o resultado com esse rótulo.</p>
   <div class="nota" style="margin-top:14px"><strong>Silêncio não é saúde.</strong> Se o job
     não rodar, a tela tem de dizer isso. Um painel que mostra o último resultado bom sem
     carimbo de hora é pior que um painel apagado — ele afirma normalidade sobre dado velho.
@@ -466,7 +549,9 @@ section > h3:first-of-type{margin-top:0}
   <h3>O retreino é outro job</h3>
   <p class="col">Dia 1 de cada mês, <code>constroi_bundle.py --mes AAAA-MM</code>. Ele
     escreve um bundle novo em <code>modelos/</code> e <strong>não apaga os antigos</strong>
-    — cada trecho é pontuado pelo bundle que vigia nele. São 8 KB por mês.</p>
+    — cada trecho é pontuado pelo bundle que vigia nele. São 8 KB por mês. Lendo só os
+    <strong>77 dias</strong> antes do mês servido, o bundle sai idêntico (sha256) em 16 de 16
+    meses (J5).</p>
   <p class="col">Se esse job falhar, o de inferência começa a devolver código 2 quando o
     bundle passar de 62 dias. Trate a falha do retreino como incidente no dia em que
     acontece, não quando a inferência parar.</p>
@@ -484,9 +569,14 @@ section > h3:first-of-type{margin-top:0}
           desfaz a calibração dos quatro</div></div>
       <span class="q">evitar</span></div>
     <div class="item no"><span class="mk">×</span>
-      <div><div class="t">Cache do escore entre execuções</div>
-        <div class="d">repontuar custa 0,74 s; cache introduz divergência entre a tela e
-          o modelo</div></div>
+      <div><div class="t">Estado ou cache próprio</div>
+        <div class="d">o único estado validado é o do <code>motor_estado.py</code>,
+          conferido contra o lote pelo <code>teste_equivalencia.py</code>. Outro cache é
+          divergência que ninguém mediu</div></div>
+      <span class="q">evitar</span></div>
+    <div class="item no"><span class="mk">×</span>
+      <div><div class="t">Redesenhar o passado a cada execução</div>
+        <div class="d">o lote usa o registro de trips de hoje e muda o que já foi mostrado</div></div>
       <span class="q">evitar</span></div>
     <div class="item no"><span class="mk">×</span>
       <div><div class="t">Converter o fuso nos dados</div>
@@ -498,22 +588,24 @@ section > h3:first-of-type{margin-top:0}
   <h3>O fluxo, inteiro</h3>
 <pre>a cada 15 min                          dia 1 de cada mes
 -----------------------------------    -----------------------------------
-historiador                            historico completo
-   | 90 dias, grade de 2 min              | >= 2 meses antes do mes servido
-   v                                      v
-<b>tc33003a_exemplo.py --json</b>             <b>constroi_bundle.py --mes</b>
-   |                                      |
-   +-- codigo 0 -> estado.json            +-- modelos/model_..._PCA4SINAIS/
-   |               + inferencia.csv       |   (8 KB; NAO apaga os antigos)
-   +-- codigo 2 -> time de modelo         |
-   +-- codigo 3 -> time de dados          +-- falhou? incidente HOJE
+historiador                            historico
+   | 60 dias, export de 30 s              | >= 77 dias antes do mes servido
+   | (motor: 3 dias + estado salvo)       v
+   v                                   <b>constroi_bundle.py --mes</b>
+<b>tc33003a_exemplo.py --json</b>                |
+   |                                      +-- modelos/model_..._PCA4SINAIS/
+   +-- codigo 0 -> estado.json            |   (8 KB; NAO apaga os antigos)
+   |               + inferencia.csv       |
+   |               (ler estado_saida)     +-- falhou? incidente HOJE
+   +-- codigo 2 -> time de modelo
+   +-- codigo 3 -> time de dados
    v
-deduplica por <b>id</b>
+registro so-acrescimo, deduplica por <b>id</b>, grava emitido_em
    |
    +-- id novo      -> notifica plantao
    +-- id conhecido -> atualiza duracao/forca/canais
    v
-tela: estado + carimbo da ultima execucao boa
+tela: estado da saida + carimbo da ultima execucao boa
       + fracao vigiada + veredito da entrada + dias do bundle</pre>
 </section>
 
@@ -524,11 +616,13 @@ tela: estado + carimbo da ultima execucao boa
     <tbody>
       <tr><td class="n">1</td><td><code>prepara_dados.py</code></td><td>converte o <code>.xlsx</code> do portal da integridade no CSV; sem ele ninguém reproduz a entrada quando chegar dado novo</td><td>nós</td></tr>
       <tr><td class="n">2</td><td><code>README.md</code> na raiz do equipamento</td><td>quem abre a pasta no Drive não tem por onde começar; hoje o README está em <code>scripts/</code></td><td>nós</td></tr>
-      <tr><td class="n">3</td><td>Bundles do período corrente</td><td>os 16 vão até 29/03/2026; faltam os meses seguintes quando o dado chegar</td><td>nós</td></tr>
+      <tr><td class="n">3</td><td>Bundles do período corrente</td><td>a base dos 16 vai até 29/03/2026; o último venceu em 30/05/2026, e até o retreino a inferência devolve código 2</td><td>nós</td></tr>
       <tr><td class="n">4</td><td>Agendamento</td><td>hoje é execução manual; o desenho está na seção anterior — falta implantar</td><td>engenharia</td></tr>
       <tr><td class="n">5</td><td>Destino da saída</td><td>o CSV e o JSON caem em disco; falta combinar onde ficam e quem lê</td><td>engenharia</td></tr>
       <tr><td class="n">6</td><td>Fuso</td><td>tudo em UTC no contrato; a tela mostra BRT (UTC−3)</td><td>engenharia</td></tr>
       <tr><td class="n">7</td><td>Atualização do <code>registro_trips.csv</code></td><td>a cada trip alguém acrescenta a linha; sem isso a referência de vibração degrada</td><td>operação</td></tr>
+      <tr><td class="n">8</td><td>Cobertura do teste do motor</td><td>cobre operação contínua e reinício; buracos, sondas fora, trip tardio, bundle atrasado e instalação em blocos foram medidos (J34, J6–J9), mas ainda não estão nele</td><td>nós</td></tr>
+      <tr><td class="n">9</td><td>Registro só-acréscimo com <code>emitido_em</code></td><td>sem ele, a tela reescreve o passado com o registro de trips de hoje</td><td>engenharia</td></tr>
     </tbody>
   </table></div>
 
@@ -556,7 +650,7 @@ tela: estado + carimbo da ultima execucao boa
 
 <section>
   <div class="shead"><span class="eyebrow">Operação</span><h2>Como rodar</h2></div>
-<pre>pip install -r requirements.txt      <i># numpy, pandas (sklearn só para retreinar)</i>
+<pre>pip install -r requirements.txt      <i># numpy, pandas (sklearn só para retreinar; pyarrow para o motor)</i>
 
 <b># inferência</b>
 python3 tc33003a_exemplo.py --dias 7 --json estado.json
@@ -565,9 +659,13 @@ python3 tc33003a_exemplo.py --dias 7 --json estado.json
 python3 constroi_bundle.py \
     --historico ../dados/2025_2026/data_2025-01-01_2026-04-30_raw.csv \
     --trips ../registro_trips.csv \
-    --mes 2026-05</pre>
-  <p class="col">Códigos de saída: <code>0</code> ok · <code>2</code> bundle vencido ·
-    <code>3</code> entrada cega.</p>
+    --mes 2026-05
+
+<b># motor com estado contra o lote (0 = igual em todas as atualizações)</b>
+python3 teste_equivalencia.py --pacote .. \
+    --csv ../dados/2025_2026/data_2025-01-01_2026-04-30_raw.csv [--reinicio]</pre>
+  <p class="col">Códigos de saída: <code>0</code> ok (leia o <code>estado_saida</code>) ·
+    <code>2</code> bundle vencido · <code>3</code> entrada cega.</p>
 </section>
 
 <section>
@@ -592,11 +690,18 @@ python3 constroi_bundle.py \
 
   <p class="col" style="margin-top:16px"><strong>Dimensione a tela e o plantão pela carga,
     não pelo mínimo.</strong></p>
+
+  <p class="col"><strong>A régua causal, que é a referência das respostas à
+    engenharia.</strong> Ela usa o registro de trips como se conhecia em cada instante, de
+    01/02/2025 a 21/04/2026. O detector acha <strong>7 de 8 trips, com 9 FP
+    (0,807/mês)</strong>, 1.457 h de alarme e 407 h fora das janelas. Esse é o resultado
+    que o lote de 60 dias e o motor com estado reproduzem. O 04/11/2025 chega a “atenção”
+    8,8 h antes do trip, mas nunca a “alarme”.</p>
 </section>
 
 <footer>
-  Petrobras · UTGCA Cabiúnas · Projeto SIMPred · TC-33003A · 21/09/2026<br>
-  Detector v2 (gatilho de dois níveis) no ponto de deploy · bundles até 29/03/2026 ·
+  Petrobras · UTGCA Cabiúnas · Projeto SIMPred · TC-33003A · 19/11/2026<br>
+  Detector v2 (gatilho de dois níveis) no ponto de deploy · base dos bundles até 29/03/2026 ·
   dados até 30/04/2026
 </footer>
 

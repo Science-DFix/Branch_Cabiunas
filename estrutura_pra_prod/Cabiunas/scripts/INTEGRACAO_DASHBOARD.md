@@ -25,6 +25,9 @@ nenhuma biblioteca nossa.
 | Catálogo de tags | `metadata.csv` | pronto |
 | Contrato do dashboard | `contrato_dashboard()` + `--json` | **novo** |
 | Diagnóstico da entrada | `diagnostico_entrada()` | **novo** |
+| Estado da saída | `estado_saida()`, campo `estado_saida` do JSON | **novo** — plena / aquecendo / degradada / indisponível |
+| Motor com estado | `scripts/motor_estado.py` | **novo** — da equipe de modelos (J15); mesmo resultado que o lote de 60 d |
+| Teste de equivalência | `scripts/teste_equivalencia.py` | **novo** — motor × lote, roda sozinho |
 
 ### O modelo não tem código fechado
 
@@ -67,6 +70,7 @@ numpy · pandas
 
 Só isso. `scikit-learn` some do caminho de inferência (é usado apenas no
 retreino, para *ajustar* o PCA). Não há torch — o detector não usa rede neural.
+O motor com estado usa também o `pyarrow`, para gravar e reler o estado em parquet.
 
 ---
 
@@ -74,14 +78,21 @@ retreino, para *ajustar* o PCA). Não há torch — o detector não usa rede neu
 
 ### Entrada
 
-CSV com a 1ª coluna de timestamp UTC e as tags nas demais, grade de 2 min:
-`dados/<ano_ini>_<ano_fim>/data_<ini>_<fim>_raw.csv`.
+CSV com a 1ª coluna de timestamp UTC e as tags nas demais:
+`dados/<ano_ini>_<ano_fim>/data_<ini>_<fim>_raw.csv`. A entrada preferida é o
+**export de 30 s do PI**. A grade de 2 min sai do próprio pacote, pela mediana de
+cada janela, igual à do treino (`preparar_grade`). Uma grade de 2 min já pronta
+também é aceita, mas o pacote não tem como saber se ela foi montada pela mediana.
+O texto que o PI grava no lugar do valor ("Comm Fail", "Out of Serv") vira NaN já
+na leitura.
 
-**36 tags obrigatórias** (14 temperatura, 12 pressão, 10 vibração — mancal e
-máscara reusam algumas), mais `RUNNING_A` e `T5_AVG_A`.
+**37 tags obrigatórias:** 14 de temperatura (`T5_AVG_A` entre elas), 12 de pressão,
+10 de vibração e `RUNNING_A`. O mancal e a máscara reusam tags dessas famílias. Uma
+tag ausente, como coluna ou sem dado, degrada o canal dela (ver §3).
 
 **Para reportar N dias, alimente N + 30.** Os primeiros 30 dias de qualquer
-entrada são aquecimento da referência rolante de 400 h. Medido:
+entrada são aquecimento da referência rolante de 400 h. A conta exata é de posições
+estáveis, não de dias, e quem a faz é o campo `estado_saida` (§3). Medido:
 
 | dia desde o início da entrada | `vb` difere em |
 |---|---|
@@ -119,6 +130,8 @@ estado atual e episódios com os canais que participaram.
 {
   "schema": "simpred.cabiunas.tc33003a/1",
   "bundle":   { "vence_em": "...", "dias_restantes": 29, "vencido": false },
+  "estado_saida": { "estado": "plena", "posicoes_base_vb": 55855,
+                    "plena_desde": "2025-12-11T12:00:00Z" },
   "observabilidade": {
       "fracao_vigiada": 0.5912,
       "criterio": "RUNNING_A > 0.5 e T5_AVG_A > 300 °C",
@@ -133,12 +146,23 @@ estado atual e episódios com os canais que participaram.
 
 `--json-series` inclui a série inteira; para janelas longas prefira o CSV.
 
-### O detector não guarda estado entre execuções
+### O lote não guarda estado; o motor guarda, e dá o mesmo resultado
 
-Cada execução recalcula tudo a partir da janela, refratário e CUSUM inclusive.
-Não há banco, não há checkpoint, não há ordem obrigatória entre execuções — duas
-execuções com a mesma entrada dão a mesma saída. O preço é reprocessar 60+ dias
-toda vez, e isso custa **0,74 s para 90 dias** (4,52 s para 484).
+O `tc33003a_exemplo.py` recalcula tudo a partir da janela, inclusive o refratário e
+o CUSUM. Não há banco, checkpoint nem ordem obrigatória entre execuções: duas
+execuções com a mesma entrada dão a mesma saída. O preço é reprocessar 60 dias
+toda vez, o que custa **0,41 s** só de detector.
+
+O `motor_estado.py` faz a mesma conta de forma incremental. A cada atualização,
+lê só 3 dias de bruto. Por equipamento, guarda três coisas, em ~3 MB de parquet:
+- o buffer de amostras estáveis do vb;
+- 45 dias dos sinais já calculados;
+- o instante do último ponto.
+
+O `teste_equivalencia.py` compara o motor com o lote. Em 1.708 atualizações
+(mar/2025 a abr/2026), deu **0 linhas diferentes** em t, p, sp, vb, máscara e
+alarme, com e sem reinício a cada atualização: t e p na ordem de 1e-14, sp e vb
+exatos. A §4 diz quando usar cada um.
 
 ---
 
@@ -214,46 +238,117 @@ O teste de Kolmogorov–Smirnov foi avaliado para este monitor e ficou de fora: 
 p-valor dá < 0,05 em 99,9 % das semanas (a série é autocorrelacionada) e o D satura
 em 1 nas mudanças que importam, sem acrescentar alerta que as duas regras não deem.
 
+### 5º campo: `estado_saida`
+
+Diz se a saída é o detector validado. Vale o primeiro estado da lista que se aplica:
+
+| estado | quando | a tela mostra |
+|---|---|---|
+| `indisponivel` | bundle vencido (código 2), entrada cega (código 3), ou a base do vb com menos de **3.720** posições estáveis | detector indisponível, nunca "normal" |
+| `degradada` | família de sensores incompleta (`observabilidade.entrada.veredito` = `degradado`) | o resultado, marcado como degradado |
+| `aquecendo` | a base do vb entre 3.720 e **12.720** posições estáveis | o resultado, marcado como aquecimento; não tratar como pleno |
+| `plena` | a base do vb cheia | o resultado validado |
+
+Por que a vibração define o estado:
+- **Sem o vb**, o detector acha 2 dos 8 trips, contra 7 (J11), e a saída parece normal.
+- **Com a base truncada**, acha 8 de 8, mas com 15 a 19 falsos positivos, contra 9
+  (J12).
+
+O pacote continua votando nos dois casos. O estado é o que impede a tela de
+apresentar isso como validado.
+
+**A conta é de posições estáveis, não de dias.** A base do vb tem 12.000 posições
+estáveis, mais 720 de guarda, antes do bloco de 6 h. Com menos de 3.000 + 720, as
+sondas não opinam.
+
+Quantos dias isso leva depende de quanto a máquina operou. Na régua (fev/2025 a
+abr/2026), 60 dias sempre bastaram. Depois da parada de jun a ago/2024, nem 90
+dias bastavam (ver §4). `estado_saida.posicoes_base_vb` traz a contagem.
+`estado_saida.plena_desde` traz o primeiro instante da entrada com a base cheia.
+Antes dele, a saída do lote é aquecimento.
+
 ## 4. Como a integração deve ser feita
 
 Recomendação, não contrato — o desenho que eu defenderia numa revisão de projeto,
 com o motivo de cada escolha.
 
-### Um job em lote, não um serviço
+### Lote de 60 dias ou motor com estado: o mesmo resultado
 
-A tentação é expor o detector como API e chamar a cada leitura nova. Não faça. O
-detector **não guarda estado**: cada execução repontua a janela inteira, e é isso
-que o torna reproduzível e auditável. Um serviço com estado interno introduz a
-única classe de bug que hoje não existe — divergência entre o que a tela mostra e
-o que o modelo calcularia se rodasse de novo.
+Os dois caminhos dão o mesmo alarme (ver "O lote não guarda estado; o motor
+guarda", na §2). O que muda é quanto cada execução lê. Isso decide se ela cabe no
+limite de **1 milhão de células** do worker (`FEATURE_HISTORY_MAX_CELLS`), contado
+na grade de 2 min × 37 tags:
 
-| Janela de entrada | Linhas | Tempo | Memória |
-|---|---|---|---|
-| 45 dias | 32.401 | 0,31 s | 10 MB |
-| 60 dias | 43.201 | 0,41 s | 13 MB |
-| **90 dias (recomendado)** | 64.801 | **0,74 s** | 20 MB |
-| 484 dias | 348.481 | 4,52 s | 109 MB |
-
-Sem GPU, sem serviço dedicado, sem fila. Cabe num contêiner de 256 MB.
-
-### Quantos dias alimentar: 90
-
-A referência do `vb` precisa de 400 h **estáveis**, e a máquina não fica de pé o
-tempo todo. Contando, ao longo de 2025–2026, quantas horas estáveis cabem na
-janela anterior a cada instante:
-
-| Janela de entrada | Mínimo de horas estáveis | Tempo abaixo das 400 h exigidas |
+| | Lote de 60 dias | Motor com estado |
 |---|---|---|
-| 35 dias | 218 h | **10,9 %** |
-| 60 dias | 518 h | 0,0 % |
-| **90 dias** | 1.152 h | 0,0 % |
-| 120 dias | 1.794 h | 0,0 % |
+| lê por execução | 60 d de bruto: 43.200 linhas, **1,6 M células** | 3 d de bruto mais o estado: **~409 mil células** |
+| cabe em 1 M células | não (nenhum lote de 45 d ou mais cabe: 45 d = 1,2 M) | sim |
+| instalação e recuperação | — | carga de 60 d em 2 blocos de 30 d, **≤ 879 mil células** cada (J9) |
+| reinício | recalcula a janela | relê o estado (~3 MB) |
+| detector por execução | 0,41 s | 0,21 s por atualização |
 
-Uma entrada de 35 dias deixaria a referência truncada **um dia em cada nove**.
-Conferido no pior ponto da série (22/05/2025, 218 h estáveis nos 35 dias
-anteriores): com 35 dias o `vb` erra por 1,54; de 45 dias em diante o resultado é
-exato. **60 dias é o piso que nunca falhou historicamente; 90 dá 2,9× de margem**
-e custa 0,33 s a mais.
+Se o worker ler o export de 30 s direto, as células quadruplicam e os blocos
+encolhem para ~8 dias. Esse caso não foi medido.
+
+O lote é o caminho mais simples, e é reproduzível e auditável por construção. O
+motor é o caminho que cabe no limite de 1 M. Um serviço com estado introduz a
+única classe de bug que o lote não tem: a tela mostrar algo diferente do que o
+modelo calcularia rodando de novo. Por isso, só use o motor junto com o teste de
+equivalência:
+- **A cada versão nova do pacote, rode o `teste_equivalencia.py`.** O motor usa
+  as funções do pacote sem alterá-las, mas troca a `_z_vibracao`, que é uma função
+  interna, enquanto roda.
+- **Quando algo do passado mudar, refaça a partir do ponto afetado**
+  (`passo(..., desde=...)`). Medido pela equipe de modelos (J34, J6 a J9):
+
+| evento | o que fazer |
+|---|---|
+| reinício | reler o estado |
+| buraco ou dado atrasado | refazer desde o início do trecho |
+| correção até 17 d atrás | refazer pelo estado (~0,6 s) |
+| correção mais antiga | foto diária do estado e refazer em blocos de 30 d |
+| trip registrado tarde | refazer desde o trip − 7 d |
+| bundle novo ou atrasado | refazer desde o dia 1 do mês |
+
+Ignorar esses eventos muda o resultado: um trip registrado tarde e ignorado leva a
+11 FP, contra 9 (J34). Um bundle atrasado 7 d e ignorado perde um trip (J6).
+
+O que já foi emitido não se reescreve na tela. Quem chama o motor guarda o que
+emitiu num registro que só acrescenta (ver "O que já foi mostrado não se reescreve").
+
+Tempo só do detector, sem ler o CSV, por janela de lote: 45 d 0,31 s · 60 d 0,41 s
+· 90 d 0,74 s · 484 d 4,52 s. Sem GPU, sem serviço dedicado, sem fila. Rode com
+1 thread de BLAS (`OMP_NUM_THREADS=1`; o exemplo já faz isso): a saída é a mesma,
+byte a byte, e o uso de CPU cai.
+
+### Quantos dias alimentar: 60
+
+A referência do `vb` precisa de 12.720 posições **estáveis** antes de cada bloco
+de 6 h (400 h de base mais 24 h de guarda). A máquina não fica de pé o tempo todo.
+A tabela conta, antes de cada instante, quantas dessas posições cabem em cada
+janela:
+
+| Janela de entrada | Mínimo na régua (fev/2025–abr/2026) | Tempo abaixo de 12.720, na régua | Tempo abaixo, desde jun/2024 |
+|---|---|---|---|
+| 35 dias | 6.447 (215 h) | **12,2 %** | 24,7 % |
+| 45 dias | 8.366 (279 h) | 4,9 % | 15,2 % |
+| **60 dias** | 15.436 (515 h) | **0,0 %** | 9,9 % |
+| 90 dias | 34.446 (1.148 h) | 0,0 % | 5,7 % |
+| 120 dias | 52.876 (1.763 h) | 0,0 % | 0,0 % |
+
+**Na régua, 60 dias e 90 dias dão o mesmo resultado que o histórico inteiro, em
+todos os instantes, e 90 → 60 dias corta ~1/3 do custo.** 45 dias dão o mesmo
+alarme, com o `vb` diferente na 6ª casa decimal. Com 35 e 30 dias, o FP sobe de 9
+para 14 e 16 (J1).
+
+**Nenhuma janela fixa resolve uma parada longa.** A máquina ficou parada de jun a
+ago/2024. Depois disso, o lote de 60 dias e o de 90 dias diferem do histórico
+inteiro de 01 a 18/09/2024, com o `vb` errando até 8,7.
+
+É para isso que existe o `estado_saida`: nesse trecho ele diz `indisponivel` e
+depois `aquecendo`, em vez de apresentar o resultado como validado. Numa
+instalação nova logo depois de uma parada longa, leia para trás, em blocos de 30
+dias, até a base ter 12.720 posições.
 
 ### De quanto em quanto tempo: 15 minutos
 
@@ -261,7 +356,11 @@ O limite não é computação — é quão rápido o alarme pode mudar. Um epis�
 de **120 min sustentados** para nascer (60 se for forte), então rodar a cada 2 min
 não antecipa nada. Do outro lado, a menor antecedência já observada foi **2,8 h**:
 uma cadência horária gastaria 36 % dela só esperando a próxima execução. Quinze
-minutos custa 0,74 s e gasta 9 %.
+minutos custa 0,41 s com 60 dias e gasta 9 %.
+
+O motor dá o mesmo resultado que o lote com atualização a cada 6 h (14 meses), a
+cada 15 min (11 dias) e a cada 2 min (36 h, com reinício a cada atualização). Os
+dois últimos foram conferidos em volta do trip de 04/11/2025.
 
 Alinhe o disparo à grade de 2 min do historiador. Execuções fora da grade produzem
 a mesma resposta, mas a borda da janela anda, e isso dificulta comparar duas
@@ -288,6 +387,27 @@ corrigido; o contrato agora traz `id`, estável entre execuções:
 A regra é curta: **`id` novo = notificar; `id` conhecido = atualizar** (duração,
 força, canais, `em_curso`). Nunca notificar de novo pelo mesmo `id`.
 
+### O que já foi mostrado não se reescreve
+
+O lote repontua o passado com o registro de trips **de hoje**. Quando um trip
+entra no registro, a referência do `vb` deixa de fora a semana antes dele, e o
+passado muda.
+
+Exemplo, conferido no pacote: com o registro atual, o lote mostra um episódio de
+03/11/2025 21:32 a 04/11/2025 03:52. Com os trips que se conheciam naquela hora,
+esse episódio não existe. Uma tela que redesenha o passado a cada execução
+passaria a exibir um alarme que nunca foi mostrado.
+
+A regra para a integração:
+- guarde cada episódio num **registro que só acrescenta**, com `emitido_em`: a hora
+  da execução que o viu pela primeira vez. É a integração que preenche esse campo;
+- uma execução nova pode atualizar um episódio em curso, mas nunca apaga nem cria
+  episódio no passado já mostrado.
+
+Ao vivo, o alerta sai em média **~2 h depois** do início que o lote atribui ao
+episódio (~1 h nos fortes): o lote preenche o episódio para trás. A antecedência
+operacional é a do lote menos 1 a 2 h.
+
 ### O que fazer quando o job falha
 
 Os três códigos de saída pedem donos diferentes. Nenhum é "tentar de novo e seguir":
@@ -297,6 +417,11 @@ Os três códigos de saída pedem donos diferentes. Nenhum é "tentar de novo e 
 | `0` | resultado válido | grave o JSON e o CSV; atualize a tela |
 | `2` | bundle vencido | o retreino mensal não rodou. Chame o time de modelo. A tela marca o detector como **indisponível**, não "normal". Há ~30 dias de folga: um mês perdido se recupera, dois não |
 | `3` | entrada cega | falta tag obrigatória ou a máscara. Chame o time de dados. **Nunca** siga com o último resultado bom |
+
+**Código 0 não quer dizer resultado validado:** leia o `estado_saida`. Se vier
+`indisponivel` (por exemplo, a base do `vb` vazia depois de uma parada longa), a
+tela mostra o detector como indisponível. Se vier `aquecendo` ou `degradada`, a
+tela mostra o resultado com esse rótulo.
 
 **Silêncio não é saúde.** Se o job não rodar, a tela tem de dizer isso. Um painel
 que mostra o último resultado bom sem carimbo de hora é pior que um painel apagado
@@ -316,6 +441,9 @@ Dia 1 de cada mês, `constroi_bundle.py --mes AAAA-MM`. Escreve um bundle novo e
 `modelos/` e **não apaga os antigos** — cada trecho é pontuado pelo bundle que
 vigia nele. São 8 KB por mês.
 
+Não precisa do histórico inteiro. Lendo só os **77 dias** antes do mês servido, o
+bundle sai idêntico (sha256) em 16 de 16 meses (J5). Com 60 dias, um mês recusa.
+
 Se esse job falhar, o de inferência começa a devolver código 2 quando o bundle
 passar de 62 dias. Trate a falha do retreino como incidente no dia em que
 acontece, não quando a inferência parar.
@@ -326,7 +454,8 @@ acontece, não quando a inferência parar.
 |---|---|
 | Reimplementar o detector na tela | os limiares vêm no JSON justamente para a tela desenhar a linha sem recalcular |
 | Limiar próprio sobre os canais | o ponto de operação foi calibrado em conjunto; mexer num canal desfaz a calibração dos quatro |
-| Cache do escore entre execuções | repontuar custa 0,74 s; cache introduz divergência entre a tela e o modelo |
+| Estado ou cache próprio | o único estado validado é o do `motor_estado.py`, conferido contra o lote pelo `teste_equivalencia.py`. Outro cache é divergência que ninguém mediu |
+| Redesenhar o passado a cada execução | o lote usa o registro de trips de hoje e muda o que já foi mostrado; ver "O que já foi mostrado não se reescreve" |
 | Converter o fuso nos dados | o contrato é UTC de ponta a ponta; converta só na renderização (BRT, UTC−3) |
 
 ### O fluxo, inteiro
@@ -334,22 +463,24 @@ acontece, não quando a inferência parar.
 ```
 a cada 15 min                          dia 1 de cada mes
 -----------------------------------    -----------------------------------
-historiador                            historico completo
-   | 90 dias, grade de 2 min              | >= 2 meses antes do mes servido
-   v                                      v
-tc33003a_exemplo.py --json             constroi_bundle.py --mes
-   |                                      |
-   +-- codigo 0 -> estado.json            +-- modelos/model_..._PCA4SINAIS/
-   |               + inferencia.csv       |   (8 KB; NAO apaga os antigos)
-   +-- codigo 2 -> time de modelo         |
-   +-- codigo 3 -> time de dados          +-- falhou? incidente HOJE
+historiador                            historico
+   | 60 dias, export de 30 s              | >= 77 dias antes do mes servido
+   | (motor: 3 dias + estado salvo)       v
+   v                                   constroi_bundle.py --mes
+tc33003a_exemplo.py --json                |
+   |                                      +-- modelos/model_..._PCA4SINAIS/
+   +-- codigo 0 -> estado.json            |   (8 KB; NAO apaga os antigos)
+   |               + inferencia.csv       |
+   |               (ler estado_saida)     +-- falhou? incidente HOJE
+   +-- codigo 2 -> time de modelo
+   +-- codigo 3 -> time de dados
    v
-deduplica por id
+registro so-acrescimo, deduplica por id, grava emitido_em
    |
    +-- id novo      -> notifica plantao
    +-- id conhecido -> atualiza duracao/forca/canais
    v
-tela: estado + carimbo da ultima execucao boa
+tela: estado da saida + carimbo da ultima execucao boa
       + fracao vigiada + veredito da entrada + dias do bundle
 ```
 
@@ -363,7 +494,9 @@ tela: estado + carimbo da ultima execucao boa
 | 4 | **Destino da saída** | o CSV e o JSON caem em disco; falta combinar onde ficam e quem lê | engenharia |
 | 5 | **Atualização do `registro_trips.csv`** | a cada trip alguém tem de acrescentar a linha; sem isso a referência de vibração degrada | operação |
 | 6 | **Fuso** | tudo em UTC no contrato. A tela mostra BRT (UTC−3) | engenharia |
-| 7 | **Bundles do período corrente** | os 16 vão até 29/03/2026. Faltam os meses seguintes quando o dado chegar | nós |
+| 7 | **Bundles do período corrente** | a base dos 16 vai até 29/03/2026; o último venceu em 30/05/2026, e até o retreino a inferência devolve código 2. Faltam os meses seguintes quando o dado chegar | nós |
+| 8 | **Cobertura do teste do motor** | o `teste_equivalencia.py` cobre operação contínua e reinício. Buracos, sondas fora, trip registrado tarde, bundle atrasado e instalação em blocos foram medidos (J34, J6–J9), mas ainda não estão nele | nós |
+| 9 | **Registro só-acréscimo com `emitido_em`** | sem ele, a tela reescreve o passado com o registro de trips de hoje (§4) | engenharia |
 
 ### Sobre o item 1
 
@@ -391,7 +524,7 @@ mês custa caro:
 ## 6. Como rodar
 
 ```bash
-pip install -r requirements.txt      # numpy, pandas (sklearn só para retreinar)
+pip install -r requirements.txt      # numpy, pandas (sklearn só para retreinar; pyarrow para o motor)
 
 # inferência
 python3 tc33003a_exemplo.py --dias 7 --json estado.json
@@ -403,7 +536,27 @@ python3 constroi_bundle.py \
     --mes 2026-05
 ```
 
-Códigos de saída: `0` ok · `2` bundle vencido · `3` entrada cega.
+Códigos de saída: `0` ok (leia o `estado_saida`) · `2` bundle vencido · `3` entrada cega.
+
+O motor com estado e o teste de equivalência contra o lote:
+
+```bash
+# 0 = igual ao lote de 60 d em todas as atualizações; 1 = diferente
+python3 teste_equivalencia.py --pacote .. \
+    --csv ../dados/2025_2026/data_2025-01-01_2026-04-30_raw.csv [--reinicio] [--procs 8]
+```
+
+```python
+import cabiunas_inference as ci
+from motor_estado import MotorEstado
+
+m = MotorEstado(ci, modelos)
+m.carga(grade.loc[c0 - 60 d : c0], trips, c0)            # instalação: 60 d (em blocos de 30 d, ver J9)
+linhas = m.passo(grade.loc[c - 3 d : c], c, trips)       # cada atualização
+linhas = m.passo(grade.loc[x - 3 d : c], c, trips, desde=x)   # refazer desde x
+m.salva(pasta); m = MotorEstado.le(ci, modelos, pasta)   # reinício
+estado = ci.estado_saida(ci.posicoes_base_vb(m.buf.index, c), validade=..., diagnostico=...)
+```
 
 ---
 
@@ -427,3 +580,12 @@ integração, não ao rodapé:
   como neutros.
 
 Dimensione a tela e o plantão pela carga mediana, não pelo mínimo.
+
+**A régua causal, que é a referência das respostas à engenharia.** Ela usa o
+registro de trips como se conhecia em cada instante, no período de 01/02/2025 a
+21/04/2026. O detector acha **7 de 8 trips, com 9 FP (0,807/mês)**, 1.457 h de
+alarme e 407 h fora das janelas. Esse é o resultado que o lote de 60 dias e o
+motor com estado reproduzem.
+
+O 04/11/2025 chega a "atenção" 8,8 h antes do trip, mas nunca a "alarme". Ao vivo,
+os outros trips são avisados ~2 h depois do início que o lote mostra.

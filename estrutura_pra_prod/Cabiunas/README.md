@@ -45,6 +45,13 @@ torch, não há biblioteca nossa. O modelo é JSON legível.
 
 Saída: `tc33003a_inferencia.csv` (a série) e `estado.json` (o que a tela
 consome). Códigos de saída: `0` ok · `2` bundle vencido · `3` entrada cega.
+Código 0 não quer dizer resultado validado: o campo `estado_saida` diz se a
+saída é `plena`, `aquecendo`, `degradada` ou `indisponivel`.
+
+Há um segundo caminho, com o mesmo resultado: o motor com estado
+(`scripts/motor_estado.py`). Ele lê 3 d por atualização em vez de 60 e cabe no
+limite de 1 M células do worker. A equivalência com o lote se confere com
+`scripts/teste_equivalencia.py`. Ver `documentos/INTEGRACAO_DASHBOARD.pdf`, §4.
 
 ## Retreinar — obrigatório todo mês
 

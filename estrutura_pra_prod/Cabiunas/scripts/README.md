@@ -26,6 +26,8 @@ Cabiunas/
     ├── cabiunas_inference.py          MÓDULO autocontido (os 4 passos)
     ├── tc33003a_exemplo.py            script FINO
     ├── constroi_bundle.py             retreino mensal (ambiente de treino)
+    ├── motor_estado.py                motor com estado: 3 d de bruto + estado salvo
+    ├── teste_equivalencia.py          motor × lote de 60 d (igualdade exata)
     ├── requirements.txt
     └── README.md
 ```
@@ -254,11 +256,50 @@ Ficam os 60 d: é o mínimo medido com margem, e nada além disso ajuda.
 O script avisa quando a entrada é curta, mas não recusa: reprocessar histórico é
 caso legítimo.
 
+**O que mede se a janela basta é a contagem de posições estáveis, não os dias.**
+A base do `vb` precisa de 12.720 posições estáveis antes de cada bloco de 6 h.
+Na régua (fev/2025 a abr/2026), 60 d sempre tiveram isso: o mínimo foi de 15.436
+posições. Depois da parada de jun a ago/2024, nem 90 d tinham.
+
+O `estado_saida` faz essa conta e devolve um de quatro estados:
+- `plena`: a base está cheia;
+- `aquecendo`: entre 3.720 e 12.720 posições;
+- `degradada`: falta tag de alguma família;
+- `indisponivel`: menos de 3.720 posições, bundle vencido ou entrada cega.
+
+O exemplo grava o estado no JSON.
+
+## Motor com estado
+
+`motor_estado.py` faz a mesma conta do lote de 60 d, só que de forma incremental,
+lendo só 3 d de bruto por atualização. Por equipamento, guarda em parquet (~3 MB):
+- o buffer de amostras estáveis do `vb`;
+- 45 d dos sinais;
+- o instante do último ponto.
+
+Cada atualização cabe no limite de 1 M células do worker, coisa que nenhum lote
+de 45 d ou mais faz. O módulo é da equipe de modelos (J15) e usa as funções deste
+pacote sem alterá-las.
+
+`teste_equivalencia.py` compara o motor com o lote, atualização por atualização.
+Em 1.708 atualizações (mar/2025 a abr/2026), deu 0 diferenças, com e sem
+reinício. **Rode-o de novo a cada versão do pacote.** O motor troca a função
+interna `_z_vibracao` enquanto roda, então qualquer mudança nela pode separar os
+dois caminhos.
+
+```bash
+python3 teste_equivalencia.py --pacote .. --csv <export de 30 s> [--reinicio] [--procs 8]
+```
+
+O guia de integração (`INTEGRACAO_DASHBOARD.md`, §4) traz as regras para refazer
+depois de reinício, dado atrasado, correção, trip registrado tarde e bundle novo.
+
 ## Cadência operacional
 
 | quando | o quê |
 |---|---|
-| a cada execução | `tc33003a_exemplo.py` com ≥ 60 d de entrada |
+| a cada execução | `tc33003a_exemplo.py` com ≥ 60 d de entrada, ou um `passo` do motor com 3 d; ler o `estado_saida` |
+| a cada versão do pacote | `teste_equivalencia.py` (motor × lote) |
 | todo mês | `constroi_bundle.py --mes AAAA-MM` (obrigatório) — e **guarde os bundles antigos** |
 | a cada trip | acrescentar o evento a `registro_trips.csv` antes da execução seguinte |
 
