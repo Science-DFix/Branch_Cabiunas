@@ -262,8 +262,10 @@ Na régua (fev/2025 a abr/2026), 60 d sempre tiveram isso: o mínimo foi de 15.4
 posições. Depois da parada de jun a ago/2024, nem 90 d tinham.
 
 O `estado_saida` faz essa conta e devolve um de quatro estados:
-- `plena`: a base está cheia;
-- `aquecendo`: entre 3.720 e 12.720 posições;
+- `plena`: a base está cheia há 24 h e há 60 d de dado desde o início (da entrada, no
+  lote; da carga da instalação, no motor). Só assim a saída é a do lote validado (J19);
+- `aquecendo`: entre 3.720 e 12.720 posições, base cheia há menos de 24 h, ou menos de
+  60 d de dado;
 - `degradada`: falta tag de alguma família;
 - `indisponivel`: menos de 3.720 posições, bundle vencido ou entrada cega.
 

@@ -130,8 +130,9 @@ estado atual e episódios com os canais que participaram.
 {
   "schema": "simpred.cabiunas.tc33003a/1",
   "bundle":   { "vence_em": "...", "dias_restantes": 29, "vencido": false },
-  "estado_saida": { "estado": "plena", "posicoes_base_vb": 55855,
-                    "plena_desde": "2025-12-11T12:00:00Z" },
+  "estado_saida": { "estado": "plena", "posicoes_base_vb": 263547,
+                    "posicoes_base_vb_24h_antes": 263547, "dias_de_dado": 485.0,
+                    "plena_desde": "2025-03-01T23:58:00Z" },
   "observabilidade": {
       "fracao_vigiada": 0.5912,
       "criterio": "RUNNING_A > 0.5 e T5_AVG_A > 300 °C",
@@ -246,8 +247,8 @@ Diz se a saída é o detector validado. Vale o primeiro estado da lista que se a
 |---|---|---|
 | `indisponivel` | bundle vencido (código 2), entrada cega (código 3), ou a base do vb com menos de **3.720** posições estáveis | detector indisponível, nunca "normal" |
 | `degradada` | família de sensores incompleta (`observabilidade.entrada.veredito` = `degradado`) | o resultado, marcado como degradado |
-| `aquecendo` | a base do vb entre 3.720 e **12.720** posições estáveis | o resultado, marcado como aquecimento; não tratar como pleno |
-| `plena` | a base do vb cheia | o resultado validado |
+| `aquecendo` | a base do vb entre 3.720 e **12.720** posições estáveis; ou cheia há menos de **24 h**; ou menos de **60 d** de dado desde o início | o resultado, marcado como aquecimento; não tratar como pleno |
+| `plena` | a base do vb cheia há 24 h **e** 60 d de dado desde o início | o resultado validado |
 
 Por que a vibração define o estado:
 - **Sem o vb**, o detector acha 2 dos 8 trips, contra 7 (J11), e a saída parece normal.
@@ -257,14 +258,30 @@ Por que a vibração define o estado:
 O pacote continua votando nos dois casos. O estado é o que impede a tela de
 apresentar isso como validado.
 
+Por que a base cheia não basta (J18 e J19: 30 instalações de 100 d, motor contra o
+lote de 60 d):
+- **24 h depois da base cheia.** O vb entra no detector por um EWMA de 30 min de
+  meia-vida, que leva para dentro da plena a diferença dos blocos com base truncada.
+  Com a plena na base cheia, 8 das 30 instalações tinham o vb diferente nas ~12 h
+  seguintes, com o alarme igual. Com 24 h, nenhuma.
+- **60 d de dado desde o início.** A cadeia da decisão (refratário, episódios)
+  montada sobre pouco dado demora a se alinhar à do lote. Instalada em 01/01/2026 com
+  30 d de carga, a saída teve o alarme diferente de 02/01 a 23/01, com os sinais
+  iguais. Com 45 d ou mais de carga, nenhuma das 30 diverge. A exigência de 60 d é a
+  janela do lote; com a carga recomendada (60 d), a plena vale desde a instalação.
+
+No lote, o início é o primeiro instante da entrada. No motor, é o primeiro instante da
+carga da instalação: guarde-o, porque o motor não guarda.
+
 **A conta é de posições estáveis, não de dias.** A base do vb tem 12.000 posições
 estáveis, mais 720 de guarda, antes do bloco de 6 h. Com menos de 3.000 + 720, as
 sondas não opinam.
 
 Quantos dias isso leva depende de quanto a máquina operou. Na régua (fev/2025 a
 abr/2026), 60 dias sempre bastaram. Depois da parada de jun a ago/2024, nem 90
-dias bastavam (ver §4). `estado_saida.posicoes_base_vb` traz a contagem.
-`estado_saida.plena_desde` traz o primeiro instante da entrada com a base cheia.
+dias bastavam (ver §4). `estado_saida.posicoes_base_vb` traz a contagem,
+`posicoes_base_vb_24h_antes` a de 24 h antes e `dias_de_dado` o tempo desde o início.
+`estado_saida.plena_desde` traz o primeiro instante da entrada em que a saída é plena.
 Antes dele, a saída do lote é aquecimento.
 
 ## 4. Como a integração deve ser feita
@@ -349,6 +366,10 @@ inteiro de 01 a 18/09/2024, com o `vb` errando até 8,7.
 depois `aquecendo`, em vez de apresentar o resultado como validado. Numa
 instalação nova logo depois de uma parada longa, leia para trás, em blocos de 30
 dias, até a base ter 12.720 posições.
+
+**Instale com carga de 60 dias.** Além da base do `vb`, a saída só é a do lote
+validado com 60 d de dado desde o início da instalação (J19, ver §3, `estado_saida`).
+Com a carga de 60 d, a plena vale desde a instalação. Sem carga, só depois de 60 d.
 
 ### De quanto em quanto tempo: 15 minutos
 
@@ -495,7 +516,7 @@ tela: estado da saida + carimbo da ultima execucao boa
 | 5 | **Atualização do `registro_trips.csv`** | a cada trip alguém tem de acrescentar a linha; sem isso a referência de vibração degrada | operação |
 | 6 | **Fuso** | tudo em UTC no contrato. A tela mostra BRT (UTC−3) | engenharia |
 | 7 | **Bundles do período corrente** | a base dos 16 vai até 29/03/2026; o último venceu em 30/05/2026, e até o retreino a inferência devolve código 2. Faltam os meses seguintes quando o dado chegar | nós |
-| 8 | **Cobertura do teste do motor** | o `teste_equivalencia.py` cobre operação contínua e reinício. Buracos, sondas fora, trip registrado tarde, bundle atrasado e instalação em blocos foram medidos (J34, J6–J9), mas ainda não estão nele | nós |
+| 8 | **Cobertura do teste do motor** | o `teste_equivalencia.py` cobre operação contínua e reinício. Buracos, sondas fora, trip registrado tarde, bundle atrasado e instalação em blocos foram medidos (J34, J6–J9, J17), mas ainda não estão nele. A sonda ausente do CSV derrubava o motor (J17); está corrigida | nós |
 | 9 | **Registro só-acréscimo com `emitido_em`** | sem ele, a tela reescreve o passado com o registro de trips de hoje (§4) | engenharia |
 
 ### Sobre o item 1
@@ -551,11 +572,13 @@ import cabiunas_inference as ci
 from motor_estado import MotorEstado
 
 m = MotorEstado(ci, modelos)
-m.carga(grade.loc[c0 - 60 d : c0], trips, c0)            # instalação: 60 d (em blocos de 30 d, ver J9)
+hist = grade.loc[c0 - 60 d : c0]
+m.carga(hist, trips, c0)                                 # instalação: 60 d (em blocos de 30 d, ver J9)
+inicio = hist.index[0]                                   # guardar junto do estado: o motor não guarda
 linhas = m.passo(grade.loc[c - 3 d : c], c, trips)       # cada atualização
 linhas = m.passo(grade.loc[x - 3 d : c], c, trips, desde=x)   # refazer desde x
 m.salva(pasta); m = MotorEstado.le(ci, modelos, pasta)   # reinício
-estado = ci.estado_saida(ci.posicoes_base_vb(m.buf.index, c), validade=..., diagnostico=...)
+estado = ci.estado_saida(**ci.contagens_saida(m.buf.index, inicio, c), validade=..., diagnostico=...)
 ```
 
 ---

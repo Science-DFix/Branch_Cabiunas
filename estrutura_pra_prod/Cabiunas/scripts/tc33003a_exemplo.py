@@ -78,9 +78,10 @@ def main() -> int:
         print(f"        AVISO (ignorado): {erro}")
 
     exigida = corrente["detector"].get("janela_entrada_dias", 60)
-    tem = (df.index[-1] - df.index[0]).days
-    if tem < exigida:
-        print(f"        AVISO: {tem} d de entrada contra {exigida} d exigidos. "
+    tem = df.index[-1] - df.index[0]
+    # um passo de grade de folga, como no `estado_saida`: 60 d de export viram 60 d menos 2 min
+    if tem < pd.Timedelta(days=exigida) - pd.Timedelta(ci.GRID):
+        print(f"        AVISO: {tem / pd.Timedelta(days=1):.1f} d de entrada contra {exigida} d exigidos. "
               f"O alarme pode diferir — janela curta não dá erro, dá resultado diferente.")
 
     print(f"[{EQUIP}] 3/4 pre-processando...")
@@ -105,13 +106,13 @@ def main() -> int:
         print(f"        AVISO: {diag['mensagem']}")
         print(f"               tags mortas: {', '.join(diag['tags_mortas'])}")
 
-    # Estado da saída: plena, aquecendo, degradada ou indisponível. O critério é contar as
-    # posições estáveis que a base do vb tem, não os dias da entrada. Não muda o alarme:
-    # diz o que a tela pode afirmar. Ver `estado_saida` no módulo.
+    # Estado da saída: plena, aquecendo, degradada ou indisponível. Plena = base do vb cheia
+    # (posições estáveis, não dias) há 24 h e 60 d de dado desde o início da entrada. Não muda
+    # o alarme: diz o que a tela pode afirmar. Ver `estado_saida` no módulo.
     estaveis = ci.instantes_estaveis(df)
-    estado = ci.estado_saida(ci.posicoes_base_vb(estaveis, df.index[-1]),
+    estado = ci.estado_saida(**ci.contagens_saida(estaveis, df.index[0], df.index[-1]),
                              validade=erro, diagnostico=diag)
-    plena = ci.base_vb_cheia_desde(estaveis)
+    plena = ci.plena_desde(estaveis, df.index[0])
     estado["plena_desde"] = None if plena is None else plena.strftime("%Y-%m-%dT%H:%M:%SZ")
     print(f"        estado da saída: {estado['estado'].upper()} ({estado['motivo']})")
 

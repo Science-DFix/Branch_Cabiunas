@@ -1024,6 +1024,20 @@ def monitor_drift(modelos: list[dict], df: pd.DataFrame) -> dict:
 VB_POSICOES_OPINA = int(VB_HORAS_BASE * POR_HORA * VB_FRACAO_BASE_MIN) + int(VB_GUARDA_H * POR_HORA)
 VB_POSICOES_PLENA = int(VB_HORAS_BASE * POR_HORA) + int(VB_GUARDA_H * POR_HORA)
 ESTADOS_SAIDA = ("indisponivel", "degradada", "aquecendo", "plena")
+# A base cheia não basta para a saída ser a do lote validado. Medido em 30 instalações de 100 d
+# (6 datas x carga de 0, 7, 30, 45 e 60 d), motor contra o lote de 60 d (J18 e J19, frente_thallys):
+#   · o vb entra no detector por um EWMA de 30 min de meia-vida, que leva para dentro da PLENA a
+#     diferença dos blocos com base truncada. Com a PLENA na base cheia, 8 das 30 tinham o vb
+#     diferente nas ~12 h seguintes (|Δ| até 0,25; alarme igual). Com a base cheia há 24 h, 0 de 30;
+#   · a cadeia da decisão (refratário, episódios) montada sobre pouco dado demora a se alinhar à do
+#     lote. Instalada em 01/01/2026 com 30 d de carga, a saída teve alarme diferente de 02/01 a 23/01,
+#     com os sinais iguais: 52 d depois do início do dado. Nenhuma regra sobre a base resolve isso; com
+#     45 d ou mais de carga, 0 de 30. Por isso a PLENA exige os 60 d da janela do lote desde o início
+#     do dado da instalação (no lote, da entrada). Com a carga recomendada, 60 d, vale desde a
+#     instalação. A regra de 60 d é deduzida das medidas do J19 (nenhuma linha em PLENA nela fica fora
+#     das que a regra de 45 d + 24 h já tinha, e a única divergência dessa acaba em 23/01).
+PLENA_ATRASO_H = 24.0
+HISTORICO_PLENA_DIAS = 60
 
 
 def instantes_estaveis(df: pd.DataFrame) -> pd.DatetimeIndex:
@@ -1058,8 +1072,39 @@ def base_vb_cheia_desde(estaveis: pd.DatetimeIndex) -> pd.Timestamp | None:
     return _bloco_vb(estaveis[VB_POSICOES_PLENA - 1]) + pd.Timedelta(hours=VB_PASSO_H)
 
 
+def _historico_minimo() -> pd.Timedelta:
+    # um passo de folga para a borda da janela: 60 d de export viram 60 d menos 2 min de grade
+    return pd.Timedelta(days=HISTORICO_PLENA_DIAS) - pd.Timedelta(GRID)
+
+
+def contagens_saida(estaveis: pd.DatetimeIndex, inicio: pd.Timestamp,
+                    quando: pd.Timestamp) -> dict:
+    """As três contagens que o `estado_saida` pede, num instante.
+
+    `estaveis`: como em `posicoes_base_vb` (lote: `instantes_estaveis(entrada)`; motor:
+    `MotorEstado.buf.index`). `inicio`: o primeiro instante do dado. No lote é o início da
+    entrada; no motor é o início da carga da instalação, que quem chama tem de guardar
+    (o motor não guarda). `quando`: o instante avaliado, em geral o último da saída."""
+    quando = pd.Timestamp(quando)
+    return dict(posicoes=posicoes_base_vb(estaveis, quando),
+                posicoes_24h_antes=posicoes_base_vb(estaveis, quando - pd.Timedelta(hours=PLENA_ATRASO_H)),
+                dias_de_dado=(quando - pd.Timestamp(inicio)) / pd.Timedelta(days=1))
+
+
+def plena_desde(estaveis: pd.DatetimeIndex, inicio: pd.Timestamp) -> pd.Timestamp | None:
+    """No lote, o primeiro instante da entrada em que a saída é plena: base do vb cheia há
+    PLENA_ATRASO_H e HISTORICO_PLENA_DIAS de dado desde `inicio`. Antes dele, a saída
+    daquele instante não é garantidamente a do lote validado. None se a base não enche."""
+    cheia = base_vb_cheia_desde(estaveis)
+    if cheia is None:
+        return None
+    return max(cheia + pd.Timedelta(hours=PLENA_ATRASO_H), pd.Timestamp(inicio) + _historico_minimo())
+
+
 def estado_saida(posicoes: int, validade: str | None = None,
-                 diagnostico: dict | None = None) -> dict:
+                 diagnostico: dict | None = None, *,
+                 posicoes_24h_antes: int | None = None,
+                 dias_de_dado: float | None = None) -> dict:
     """O estado da saída, para a tela não apresentar como validado o que não é.
 
     Há quatro estados. Vale o primeiro da lista que se aplica:
@@ -1071,12 +1116,21 @@ def estado_saida(posicoes: int, validade: str | None = None,
       degradada     família de sensores incompleta (`diagnostico_entrada` devolve
                     "degradado"). O detector segue pelos canais restantes, com resultado
                     diferente do validado.
-      aquecendo     base do vb entre VB_POSICOES_OPINA e VB_POSICOES_PLENA. O detector
-                    opina, mas contra base truncada (J12: 8/8 com 15 a 19 FP, contra 9).
+      aquecendo     o detector opina, mas a saída ainda não é garantidamente a do lote
+                    validado. É um destes três casos:
+                    · base do vb entre VB_POSICOES_OPINA e VB_POSICOES_PLENA: opina
+                      contra base truncada (J12: 8/8 com 15 a 19 FP, contra 9);
+                    · base cheia há menos de PLENA_ATRASO_H: o EWMA do vb ainda carrega
+                      a base truncada (J19);
+                    · menos de HISTORICO_PLENA_DIAS de dado desde o início: a cadeia da
+                      decisão pode não estar alinhada (J19).
                     Não tratar como plena.
-      plena         base do vb cheia.
+      plena         base do vb cheia há PLENA_ATRASO_H e HISTORICO_PLENA_DIAS de dado.
 
     `validade` é a mensagem de `checa_validade` (None se o bundle está em dia).
+    `posicoes_24h_antes` e `dias_de_dado` vêm de `contagens_saida`; chame
+    `estado_saida(**contagens_saida(...), validade=..., diagnostico=...)`. Sem elas a
+    função não tem como afirmar plena e devolve `aquecendo`.
     Esta função não para a execução nem muda o alarme. Só diz o que a tela pode afirmar."""
     ver = (diagnostico or {}).get("veredito")
     if validade:
@@ -1091,10 +1145,25 @@ def estado_saida(posicoes: int, validade: str | None = None,
     elif posicoes < VB_POSICOES_PLENA:
         est, motivo = "aquecendo", (f"a base do vb tem {posicoes} das {VB_POSICOES_PLENA} "
                                     f"posições estáveis")
+    elif posicoes_24h_antes is None or dias_de_dado is None:
+        est, motivo = "aquecendo", ("base do vb cheia, mas sem as contagens de "
+                                    f"{PLENA_ATRASO_H:.0f} h antes e do início do dado "
+                                    "(`contagens_saida`) não dá para afirmar plena")
+    elif posicoes_24h_antes < VB_POSICOES_PLENA:
+        est, motivo = "aquecendo", (f"base do vb cheia há menos de {PLENA_ATRASO_H:.0f} h: "
+                                    "o EWMA do vb ainda carrega a base truncada")
+    elif pd.Timedelta(days=dias_de_dado) < _historico_minimo():
+        est, motivo = "aquecendo", (f"{dias_de_dado:.1f} d de dado desde o início; a plena "
+                                    f"exige {HISTORICO_PLENA_DIAS} d para a decisão se alinhar "
+                                    "à do lote validado")
     else:
-        est, motivo = "plena", "base do vb cheia"
+        est, motivo = "plena", (f"base do vb cheia há {PLENA_ATRASO_H:.0f} h e "
+                                f"{HISTORICO_PLENA_DIAS} d de dado")
     return {"estado": est, "motivo": motivo, "posicoes_base_vb": int(posicoes),
-            "posicoes_para_opinar": VB_POSICOES_OPINA, "posicoes_para_plena": VB_POSICOES_PLENA}
+            "posicoes_base_vb_24h_antes": None if posicoes_24h_antes is None else int(posicoes_24h_antes),
+            "dias_de_dado": None if dias_de_dado is None else round(float(dias_de_dado), 2),
+            "posicoes_para_opinar": VB_POSICOES_OPINA, "posicoes_para_plena": VB_POSICOES_PLENA,
+            "atraso_plena_h": PLENA_ATRASO_H, "dias_para_plena": HISTORICO_PLENA_DIAS}
 
 
 # ══════════════════════════════════════════════════ 6. contrato do dashboard
