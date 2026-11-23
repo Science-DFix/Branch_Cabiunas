@@ -1,7 +1,8 @@
 """SIMPred / Cabiúnas — inferência do detector físico de 4 sinais do TC-33003A.
 
-Módulo **autocontido**: depende só de numpy, pandas e scikit-learn. Não importa
-nenhuma biblioteca interna nossa. Os quatro passos do contrato SIMPred:
+Módulo **autocontido**: a inferência depende só de numpy e pandas. O scikit-learn
+entra só no retreino (`constroi_bundle.py`) e para abrir bundle antigo em pickle. Não
+importa nenhuma biblioteca interna nossa. Os quatro passos do contrato SIMPred:
 
     carregar_dados → preprocessar → carregar_modelo → prever
 
