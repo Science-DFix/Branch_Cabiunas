@@ -36,6 +36,12 @@ tr, .item { break-inside: avoid; }
 .placar { grid-template-columns: repeat(4, 1fr); }
 .placar .v { font-size: 1.4rem; }
 .placar .k { font-size: .6rem; }
+/* Papel nao rola: o overflow-x da tela cortava o que passasse da largura (a 4a coluna
+   da tabela de janelas e o fim das linhas longas de "Como rodar"). Cabecalho quebra
+   linha e codigo longo quebra em vez de sumir. */
+.tw, pre { overflow: visible !important; }
+thead th, thead th.n { white-space: normal !important; }
+pre { white-space: pre-wrap !important; overflow-wrap: anywhere; }
 """
 
 doc = ("<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
