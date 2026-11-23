@@ -263,7 +263,8 @@ posições. Depois da parada de jun a ago/2024, nem 90 d tinham.
 
 O `estado_saida` faz essa conta e devolve um de quatro estados:
 - `plena`: a base está cheia há 24 h e há 60 d de dado desde o início (da entrada, no
-  lote; da carga da instalação, no motor). Só assim a saída é a do lote validado (J19);
+  lote; da carga da instalação, no motor). Só assim a saída é a do lote validado (J19,
+  J20: 0 de 30 instalações divergem em plena);
 - `aquecendo`: entre 3.720 e 12.720 posições, base cheia há menos de 24 h, ou menos de
   60 d de dado;
 - `degradada`: falta tag de alguma família;
@@ -274,7 +275,8 @@ O exemplo grava o estado no JSON.
 ## Motor com estado
 
 `motor_estado.py` faz a mesma conta do lote de 60 d, só que de forma incremental,
-lendo só 3 d de bruto por atualização. Por equipamento, guarda em parquet (~3 MB):
+lendo só 3 d de bruto por atualização. Por equipamento, guarda em parquet (~3 a 4,3 MB,
+conforme o período):
 - o buffer de amostras estáveis do `vb`;
 - 45 d dos sinais;
 - o instante do último ponto.

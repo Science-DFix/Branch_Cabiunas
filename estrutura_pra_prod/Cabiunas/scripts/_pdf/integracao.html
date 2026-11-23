@@ -322,7 +322,7 @@ section > h3:first-of-type{margin-top:0}
     (0,41 s só de detector).</p>
     <p>O <code>motor_estado.py</code> faz a mesma conta lendo só 3 dias por atualização. Por
     equipamento, guarda o buffer do vb, 45 dias dos sinais e o último instante, em
-    ~3 MB.</p>
+    ~3 a 4,3 MB (varia com o período).</p>
     <p>O <code>teste_equivalencia.py</code> compara os dois: em 1.708 atualizações, deu
     0 linhas diferentes, com e sem reinício.</p></div>
 </section>
@@ -389,15 +389,15 @@ section > h3:first-of-type{margin-top:0}
     o que impede a tela de apresentar isso como validado. <strong>A conta é de posições
     estáveis, não de dias:</strong> na régua, 60 dias sempre bastaram, mas depois da parada de
     jun–ago/2024 nem 90 dias bastavam.</p>
-  <p class="col"><strong>A base cheia não basta</strong> (J18 e J19: 30 instalações de 100 d,
+  <p class="col"><strong>A base cheia não basta</strong> (J18 a J20: 30 instalações de 100 d,
     motor contra o lote de 60 d). O vb entra no detector por um EWMA de 30 min de meia-vida,
     que leva a base truncada para dentro da plena: com a plena na base cheia, 8 das 30
-    tinham o vb diferente nas ~12 h seguintes, com o alarme igual; com 24 h, nenhuma. E a
+    tinham o vb diferente nas ~12 h seguintes, com o alarme igual; com 24 h, nenhuma (somadas
+    aos 60 d, as 24 h não mudaram nada nas 30 e ficam como salvaguarda). E a
     cadeia da decisão montada sobre pouco dado demora a se alinhar: instalada em 01/01/2026
-    com 30 d de carga, a saída teve o alarme diferente de 02/01 a 23/01. Com 45 d ou mais de
-    carga, nenhuma diverge. A exigência de 60 d é a janela do lote; com a carga recomendada,
-    a plena vale desde a instalação. No motor, o início é o da carga da instalação, que
-    quem chama tem de guardar.</p>
+    com 30 d de carga, a saída teve o alarme diferente de 02/01 a 23/01. Exigindo os 60 d da
+    janela do lote, nenhuma das 30 diverge em plena, nem nos sinais nem no alarme (J20). No
+    motor, o início é o da carga da instalação, que quem chama tem de guardar.</p>
 </section>
 
 <section>
@@ -415,7 +415,7 @@ section > h3:first-of-type{margin-top:0}
       <tr><td>Lê por execução</td><td>60 d de bruto: <strong>1,6 M células</strong></td><td>3 d de bruto mais o estado: <strong>~409 mil</strong></td></tr>
       <tr><td>Cabe em 1 M células</td><td>não (nenhum lote de 45 d ou mais cabe)</td><td>sim</td></tr>
       <tr><td>Instalação e recuperação</td><td>—</td><td>60 d em 2 blocos de 30 d, ≤ 879 mil células cada (J9)</td></tr>
-      <tr><td>Reinício</td><td>recalcula a janela</td><td>relê o estado (~3 MB)</td></tr>
+      <tr><td>Reinício</td><td>recalcula a janela</td><td>relê o estado (~3 a 4,3 MB)</td></tr>
       <tr><td>Detector por execução</td><td>0,41 s</td><td>0,21 s por atualização</td></tr>
     </tbody>
   </table></div>
@@ -469,10 +469,11 @@ section > h3:first-of-type{margin-top:0}
     diz <code>indisponivel</code> e depois <code>aquecendo</code>. Numa instalação nova
     logo depois de uma parada longa, leia para trás, em blocos de 30 dias, até a base
     ter 12.720 posições.</p>
-  <p class="col"><strong>Instale com carga de 60 dias.</strong> Além da base do
-    <code>vb</code>, a saída só é a do lote validado com 60 d de dado desde o início da
-    instalação (J19). Com a carga de 60 d, a plena vale desde a instalação; sem carga, só
-    depois de 60 d.</p>
+  <p class="col"><strong>Carga de 60 dias na instalação: para começar em plena.</strong> A
+    carga não é o que deixa a saída certa: com ou sem carga, o <code>estado_saida</code> não
+    declara plena antes de 60 d de dado desde o início. A carga decide quando a plena começa
+    (J20): com carga de 0 / 7 / 30 / 45 / 60 d, a plena vale a partir de 60 / 53 / 30 / 15 d
+    ou desde a instalação. Até lá, a saída sai marcada <code>aquecendo</code>.</p>
 
   <h3>De quanto em quanto tempo: 15 minutos</h3>
   <p class="col">O limite não é computação — é quão rápido o alarme pode mudar. Um

@@ -1034,8 +1034,12 @@ ESTADOS_SAIDA = ("indisponivel", "degradada", "aquecendo", "plena")
 #     com os sinais iguais: 52 d depois do início do dado. Nenhuma regra sobre a base resolve isso; com
 #     45 d ou mais de carga, 0 de 30. Por isso a PLENA exige os 60 d da janela do lote desde o início
 #     do dado da instalação (no lote, da entrada). Com a carga recomendada, 60 d, vale desde a
-#     instalação. A regra de 60 d é deduzida das medidas do J19 (nenhuma linha em PLENA nela fica fora
-#     das que a regra de 45 d + 24 h já tinha, e a única divergência dessa acaba em 23/01).
+#     instalação. Medido no J20, nas mesmas 30: com esta regra, 0 de 30 divergem em PLENA, nos sinais e
+#     no alarme; a PLENA começa 60 / 53 / 30 / 15 / 0 d depois da instalação para carga de 0 / 7 / 30 /
+#     45 / 60 d. Nas 30 quem manda são os 60 d: aos 60 d a base já está cheia há bem mais de 24 h, e as
+#     24 h ficam como salvaguarda. A folga de um passo de grade (60 d − 2 min, ver `_historico_minimo`)
+#     cai dentro do que o J19 mediu: a regra de 45 d + 24 h cobre todo instante a partir de 45 d, e nela
+#     só a instalação de 01/01/2026 diverge, até 23/01.
 PLENA_ATRASO_H = 24.0
 HISTORICO_PLENA_DIAS = 60
 

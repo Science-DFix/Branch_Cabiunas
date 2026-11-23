@@ -155,7 +155,8 @@ execuções com a mesma entrada dão a mesma saída. O preço é reprocessar 60 
 toda vez, o que custa **0,41 s** só de detector.
 
 O `motor_estado.py` faz a mesma conta de forma incremental. A cada atualização,
-lê só 3 dias de bruto. Por equipamento, guarda três coisas, em ~3 MB de parquet:
+lê só 3 dias de bruto. Por equipamento, guarda três coisas, em ~3 a 4,3 MB de parquet
+(varia com o período):
 - o buffer de amostras estáveis do vb;
 - 45 dias dos sinais já calculados;
 - o instante do último ponto.
@@ -258,17 +259,19 @@ Por que a vibração define o estado:
 O pacote continua votando nos dois casos. O estado é o que impede a tela de
 apresentar isso como validado.
 
-Por que a base cheia não basta (J18 e J19: 30 instalações de 100 d, motor contra o
+Por que a base cheia não basta (J18 a J20: 30 instalações de 100 d, motor contra o
 lote de 60 d):
 - **24 h depois da base cheia.** O vb entra no detector por um EWMA de 30 min de
   meia-vida, que leva para dentro da plena a diferença dos blocos com base truncada.
   Com a plena na base cheia, 8 das 30 instalações tinham o vb diferente nas ~12 h
-  seguintes, com o alarme igual. Com 24 h, nenhuma.
+  seguintes, com o alarme igual. Com 24 h, nenhuma. Somadas aos 60 d abaixo, as 24 h
+  não mudaram nada nas 30 (aos 60 d a base já está cheia há muito mais tempo): ficam
+  como salvaguarda.
 - **60 d de dado desde o início.** A cadeia da decisão (refratário, episódios)
   montada sobre pouco dado demora a se alinhar à do lote. Instalada em 01/01/2026 com
   30 d de carga, a saída teve o alarme diferente de 02/01 a 23/01, com os sinais
-  iguais. Com 45 d ou mais de carga, nenhuma das 30 diverge. A exigência de 60 d é a
-  janela do lote; com a carga recomendada (60 d), a plena vale desde a instalação.
+  iguais. Exigindo os 60 d da janela do lote, nenhuma das 30 diverge em plena, nem
+  nos sinais nem no alarme (J20).
 
 No lote, o início é o primeiro instante da entrada. No motor, é o primeiro instante da
 carga da instalação: guarde-o, porque o motor não guarda.
@@ -301,7 +304,7 @@ na grade de 2 min × 37 tags:
 | lê por execução | 60 d de bruto: 43.200 linhas, **1,6 M células** | 3 d de bruto mais o estado: **~409 mil células** |
 | cabe em 1 M células | não (nenhum lote de 45 d ou mais cabe: 45 d = 1,2 M) | sim |
 | instalação e recuperação | — | carga de 60 d em 2 blocos de 30 d, **≤ 879 mil células** cada (J9) |
-| reinício | recalcula a janela | relê o estado (~3 MB) |
+| reinício | recalcula a janela | relê o estado (~3 a 4,3 MB) |
 | detector por execução | 0,41 s | 0,21 s por atualização |
 
 Se o worker ler o export de 30 s direto, as células quadruplicam e os blocos
@@ -367,9 +370,15 @@ depois `aquecendo`, em vez de apresentar o resultado como validado. Numa
 instalação nova logo depois de uma parada longa, leia para trás, em blocos de 30
 dias, até a base ter 12.720 posições.
 
-**Instale com carga de 60 dias.** Além da base do `vb`, a saída só é a do lote
-validado com 60 d de dado desde o início da instalação (J19, ver §3, `estado_saida`).
-Com a carga de 60 d, a plena vale desde a instalação. Sem carga, só depois de 60 d.
+**Carga de 60 dias na instalação: para começar em plena.** A carga não é o que
+deixa a saída certa: com ou sem carga, o `estado_saida` não declara plena antes de
+60 d de dado desde o início (ver §3). A carga decide quando a plena começa (J20):
+
+| carga na instalação | 0 d | 7 d | 30 d | 45 d | 60 d |
+|---|---|---|---|---|---|
+| plena a partir de | 60 d | 53 d | 30 d | 15 d | desde a instalação |
+
+Até lá, a saída sai marcada `aquecendo`.
 
 ### De quanto em quanto tempo: 15 minutos
 

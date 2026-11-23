@@ -4,7 +4,7 @@ Faz, a cada atualização, o mesmo que o lote de 60 d de `cabiunas_inference.py`
 3 d de bruto. Não altera o pacote: usa as funções dele, e a única intervenção é passar ao `_z_vibracao` do pacote o
 buffer de amostras estáveis do próprio motor como base (troca temporária, desfeita ao sair).
 
-Estado por equipamento (3,3 MB em parquet):
+Estado por equipamento (~3 a 4,3 MB em parquet, conforme o período):
   - `buf`: últimas 26.000 linhas estáveis das sondas de vibração (a base usa 13.000; o resto permite refazer até ~17 d);
   - `tab`: últimos 45 d dos sinais (t, p, sp, vb, mask, reset), em grade de 2 min;
   - `ultimo`: instante da última linha processada.
