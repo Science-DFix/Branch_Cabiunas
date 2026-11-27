@@ -161,6 +161,28 @@ em `de18d60`.
 Uma entrada por teste, da mais recente para a mais antiga: data, abordagem, script, commit do
 pré-registro, resultado, decisão.
 
+### 27/11/2026 — Revisão do texto do Thallys (8 perguntas) para o Marcos Paulo (frente Thallys)
+- **Pedido (27/11, 19:01):** o Thallys pediu para conferir o texto das 8 respostas antes de mandar ao Marcos Paulo.
+- **Fonte:** branch `feat/pacote-respostas-engenharia` do SIMPred-Petrobras/cabiunas-models, ponta `3a67aaa`
+  (23/11; o fetch por HTTPS falha sem login, por SSH vai; ref local `thallys/*` no clone `cabiunas-models`).
+- **Confere** com o `scripts/INTEGRACAO_DASHBOARD.md` dele (l. 350–357) e com o nosso diário:
+  - tabela de janelas: mínimo de 15.436 posições em 60 d e de 8.366 em 45 d; 4,9 % do tempo abaixo de 12.720;
+    só 120 d sempre cheios desde jun/2024; vb errando até 8,7 de 01 a 18/09/2024;
+  - J2: 0,2 % com 30 d de sinais; 14 d → 6/8 e FP 16;
+  - células (1,6 M / 1,2 M / ~409 mil / ≤ 879 mil); tabela de eventos; 3 a 4,3 MB; só numpy/pandas (`e570964`);
+  - plena em 60/53/30/15/0 d (`135039e`, `d385ade`).
+- **Errado:** a seção 6 usa a RAM do J11 (563/800 MB) e diz que a RAM do lote com a correção "ainda não foi medida no
+  Cica". O J18 já mediu na `e733279` (que contém o `8364998`): lote de 60 d com 366 MB e 1,31 s; lote de 90 d com
+  495 MB e 1,81 s; motor com 139 MB. O diário da branch dele foi copiado em 19/11, antes do J18, por isso pode não ter.
+- **Ambíguo:** "a CPU cai de 21 % a 67 %". As nossas medidas dão quedas de 67 % (J14), ~75 % (J18) e 91 % (motor,
+  J19). Nenhuma dá 21 %: perguntar a origem.
+- **Pede uma frase:** os 45 d da tabela (operação contínua, alarme idêntico) não são os 45 d do J9 (instalação nova,
+  4 falhas). A recontagem de 26/11 (8.366 a 12.442 nos cortes do J9) não está em commit nenhum: é local dele.
+- **Forma:** tirar os J-códigos ou pôr uma legenda; trocar "recontei/refiz" por "conferido em 26/11"; padronizar as
+  tabelas (a da seção 3 é markdown, as outras são de caixa).
+- **Decisão:** devolver ao Thallys com a correção da seção 6, a pergunta do CPU e a frase dos 45 d. Envio é com o usuário.
+  _(registrado em 27/11/2026 19:53)_
+
 ### 23/11/2026 — Retorno do Thallys ao J19/J20 e resumo ao prof. André (frente Thallys)
 - **Thallys (23/11):** trouxe `motor_estado.py` e `teste_equivalencia.py` do `726704b` para a
   `feat/pacote-respostas-engenharia` (`040c0e8`); conferiu: sem a TV_353X_A a versão antiga dá KeyError e a nossa
