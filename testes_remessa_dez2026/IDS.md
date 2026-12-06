@@ -1,0 +1,51 @@
+# Registro de IDs: o que cada teste usa
+
+Referência única dos branches, commits, Datasets e tasks dos testes com a remessa de dez/2026. Atualizar a cada task
+nova (uma linha por task). ClearML: https://cica.tail4d7f36.ts.net, projeto **TesteMLCab**.
+
+## Código
+
+| O quê | Onde | ID |
+|---|---|---|
+| Branch de trabalho (nossa cópia, sem ligação com a do Thallys) | Science-DFix/Branch_Cabiunas `pacote-oficial/respostas-engenharia` | https://github.com/Science-DFix/Branch_Cabiunas/tree/pacote-oficial/respostas-engenharia |
+| Base da cópia = pacote oficial de 23/11/2026 | último commit da `feat/pacote-respostas-engenharia` do Thallys (SIMPred-Petrobras/cabiunas-models) | `3a67aaa306b23683dc2c1dd077a830339485b123` |
+| N1 + conversor + registro UTC | nossa cópia | `f8dfc0d` |
+| README dos Datasets | nossa cópia | `bdf38e9` |
+| Primeira versão do N1 (não rodada; substituída pela da nossa cópia) | Science-DFix/Branch_Cabiunas `exp/ocsvm-validacao` | `f041173` |
+
+## Datasets em uso
+
+| Dataset | ID completo | Conteúdo |
+|---|---|---|
+| Remessa dez/2026 | `5d65449716b743fd829f800e09f7d0a1` | 35 parquets mensais 30 s UTC (01/2024–21/11/2026, 85 tags), tabela de alarmes, `registro_trips_utc.csv`, conversor, tabelas de estrutura |
+
+## Datasets guardados, sem uso
+
+| Dataset | ID completo | Por que existe |
+|---|---|---|
+| Pacote 3a67aaa congelado | `7d36b7810bac4c98be661f00b432bd72` | `git archive 3a67aaa estrutura_pra_prod/Cabiunas` (código e 16 bundles). Criado antes de o N1 rodar direto da branch. Guardado para comparar o original com as nossas mudanças. |
+| (apagado) zip bruto da remessa | `19d7e47b056e4343a0484eb007176003` | upload interrompido em 06/12/2026; apagado no mesmo dia |
+
+## Bases antigas (substituídas pela remessa; não usar em teste novo)
+
+Têm 2025–26 em hora local rotulada como UTC, exceto o portal antigo. Ficam só para auditar números já publicados.
+
+| Base | ID completo | Observação |
+|---|---|---|
+| a97: 30 s dos J1–J20 | `a97ba56ba14840fbb1125c2a82f883c9` | 2024 em UTC; 2025–26 em hora local |
+| Grade de 2 min da pesquisa | `8b06a98f8b264820a9ecf2075a188395` | idem |
+| CSV de produção de 2 min | `bb85d853f92545beb771d303354302ab` | mediana de 2 min da a97 (J16) |
+| Grade + 15 tags do portal antigo | `341cecbd24b24df08cdb2d575c47cbd8` | as 15 tags do portal estão em UTC |
+| Pacote entregue à engenharia | `bed2e62f62914fa087af7e0a28c9e296` | corresponde ao `e733279` (19/11), antes do `040c0e8` e do `135039e` |
+| Insumos dos J1–J9 | `f5e1b16b56324d6ab242e49bce224d07` | pacote `e17bf27` + nv + CSV de produção |
+| Controle v2 (atual, G168, B800) | `86e3990fde354c039ce38aab508f344d` | séries do Thallys usadas nos T3/T3b |
+
+## Tasks
+
+| Teste | Task (ID completo) | Branch e commit | Datasets | Data | Resultado |
+|---|---|---|---|---|---|
+| N1 funcional: pacote com a remessa | `3221cf5dbfdb49f585fb42d07a40f80d` | `pacote-oficial/respostas-engenharia` @ `f8dfc0d` | remessa `5d654497` | 06/12/2026 | em andamento |
+
+Log da N1: https://cica.tail4d7f36.ts.net/projects/16a532c685e44c6fa6db10c6ee421d08/experiments/3221cf5dbfdb49f585fb42d07a40f80d/output/log
+
+_(registrado em 06/12/2026)_

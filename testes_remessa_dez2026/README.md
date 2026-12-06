@@ -23,6 +23,8 @@ O rascunho `19d7e47b` (zip bruto, upload interrompido em 06/12/2026) foi apagado
 - `n1_funcional_remessa.py`: N1, o teste funcional do pacote desta branch com a remessa, com o pré-registro no
   topo. Task `3221cf5d` (06/12/2026).
 
+Todos os IDs (branches, commits, Datasets e tasks) ficam em [IDS.md](IDS.md).
+
 A análise que levou a estes arquivos (relógio, integridade, registro de trips) está no relatório
 `NOVOS_DADOS/relatorio_exploracao/relatorio_exploracao_remessa_dez2026.pdf`, fora do git.
 
