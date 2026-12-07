@@ -45,6 +45,7 @@ Têm 2025–26 em hora local rotulada como UTC, exceto o portal antigo. Ficam s�
 | Teste | Task (ID completo) | Branch e commit | Datasets | Data | Resultado |
 |---|---|---|---|---|---|
 | N1 funcional: pacote com a remessa | `3221cf5dbfdb49f585fb42d07a40f80d` | `pacote-oficial/respostas-engenharia` @ `f8dfc0d` | remessa `5d654497` | 06/12/2026 | completed. C-NEG, C0, C1, C2 e C3 passam; C5 NÃO MEDIDO (erro do script: procurou o bundle pelo mês servido, mas a pasta leva as datas do baseline). Bundles novos: set e out/2026 código 4 (baseline espalhado por 145 e 161 d), nov/2026 código 0 (02–29/10). Inferência 01/09–21/11: PLENA desde 03/10; 2 episódios: 31/08 02:10–01/09 22:32 (antes de 01/09 pontuado pelo bundle de mar/2026, vencido; força 1.413×) e 17/11 16:24–20/11 21:00 (toda a marcha que terminou em parada sem alarme de causa). RAM: retreino 4,8 GB (histórico inteiro), inferência 3,4 GB (143 d × 85 tags). |
+| N1b determinismo do retreino (fecha o C5 da N1) | `915cf8b48fde45c58bde5be96a94fc83` | `pacote-oficial/respostas-engenharia` @ `edea5e7` | remessa `5d654497`; bundles da task N1 | 06/12/2026 | completed. **C5 PASSA**: set, out e nov/2026 com a mesma pasta e os 6 arquivos idênticos (sha256) nas duas execuções, e idênticos aos da N1. Códigos 4, 4 e 0, como na N1. Com isso a N1 fecha como **FUNCIONAL** (C-NEG, C0, C1, C2, C3 e C5). |
 
 Log da N1: https://cica.tail4d7f36.ts.net/projects/16a532c685e44c6fa6db10c6ee421d08/experiments/3221cf5dbfdb49f585fb42d07a40f80d/output/log
 
