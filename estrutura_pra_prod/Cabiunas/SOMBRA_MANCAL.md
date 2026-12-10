@@ -49,13 +49,17 @@ o limiar foi calibrado às cegas.
    - Só conta onde o pacote vigia: máscara oficial, com o blackout de 6 h após religar.
 3. **Origem do limiar:** calibrado sem olhar trips, pela taxa de ≤ 0,5 episódio/mês em 2024.
 
-**Camada rápida** (`sombra-mancal/2`; precisa de `NGP_A` no CSV; sem ele, só a lenta roda e a saída avisa):
-1. `ligado` = NGP_A > 60. `hs` = horas desde a última partida pelo NGP. Se a máquina já está ligada no começo da
+**Camada rápida** (`sombra-mancal/3`; roda com o CSV oficial de 38 tags; sem `RUNNING_A`, só a lenta roda e a saída avisa):
+1. `ligado` = RUNNING_A > 0,5. `hs` = horas desde a última partida. Se a máquina já está ligada no começo da
    entrada, conta como partida no primeiro instante.
 2. **Alarme:** o TI_0305 subiu mais de **4,0 °C em 10 min**, E está mais de 5 °C acima da mesma referência da lenta,
    E `hs` ≥ 2 h. Depois de aceso, segura 30 min.
 3. **Origem:** R = 4,0 °C/10 min calibrado sem olhar trips (≤ 0,5 episódio/mês em 2024). Os outros números foram
    fixados na exploração da N7.
+4. **De `NGP_A` para `RUNNING_A` (sombra-mancal/3, N11, 10/12/2026):** o `NGP_A` não está no CSV oficial de 38 tags, e
+   pelo export oficial a camada rápida rodaria sempre indisponível. Na remessa, `RUNNING_A > 0,5` e `NGP_A > 60` dão o
+   mesmo alarme rápido em todos os 760.045 instantes: 23 episódios, mesmos trips e mesma antecedência
+   (teste pré-registrado no commit 9184579).
 
 O alarme da sombra é **lenta OU rápida**. **Mudar qualquer número cria uma versão nova e zera a contagem.**
 

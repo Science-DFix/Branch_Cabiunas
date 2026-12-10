@@ -13,8 +13,9 @@ Regra (congelada; mudar qualquer número zera a contagem da sombra):
   alarme = mc > 8,5 °C por 30 min seguidos, segurado por 2 h; só onde o pacote vigia (máscara com blackout).
 O limiar 8,5 °C saiu de calibração cega em 2024 (<= 0,5 episódio/mês), na task N5 c43a14a8e25347b6a37def2afe7568ae.
 
-Camada rápida (sombra-mancal/2; N7 task 7e0c298e19df457e8f7b83f727d9dbcb, commit 416e42e; precisa de NGP_A no CSV):
-  ligado = NGP_A > 60; hs = horas desde a última partida pelo NGP (máquina já ligada no começo da entrada conta como
+Camada rápida (N7 task 7e0c298e19df457e8f7b83f727d9dbcb, commit 416e42e). Desde a sombra-mancal/3 usa RUNNING_A, que
+está no CSV oficial de 38 tags, no lugar de NGP_A > 60 (N11: alarme idêntico em todos os instantes da remessa):
+  ligado = RUNNING_A > 0,5; hs = horas desde a última partida (máquina já ligada no começo da entrada conta como
            partida no primeiro instante: limite inferior, só pesa nas 2 primeiras horas da entrada);
   ti'    = TI_0305 com a máquina ligada e 0 < ti' < 200 °C;
   alarme = (ti' - ti' 10 min antes) > 4,0 °C  E  (ti' - ref) > 5 °C  E  hs >= 2 h, segurado 30 min.
@@ -35,9 +36,9 @@ import cabiunas_inference as ci  # noqa: E402
 REGRA = dict(versao="sombra-mancal/1", tag="954005_624_TI_0305", faixa_c=[0.0, 200.0], ref_dias=7,
              ref_min_pontos=360, atraso_pontos=30, mediana_curta="10min", limiar_c=8.5, sustenta_pontos=15,
              segura_pontos=60, origem="N5 task c43a14a8e25347b6a37def2afe7568ae, commit 011e92e")
-RAPIDA = dict(versao="sombra-mancal/2", janela_pontos=5, sobe_c=4.0, acima_ref_c=5.0, partida_h=2.0,
-              segura_pontos=15, ngp_ligado=60.0, tag_ngp="NGP_A",
-              origem="N7 task 7e0c298e19df457e8f7b83f727d9dbcb, commit 416e42e; N8 af6e4f324583409ea365b6ea1c07d2ae")
+RAPIDA = dict(versao="sombra-mancal/3", janela_pontos=5, sobe_c=4.0, acima_ref_c=5.0, partida_h=2.0,
+              segura_pontos=15, ligado_acima=0.5, tag_ligado="RUNNING_A",
+              origem="N7 task 7e0c298e19df457e8f7b83f727d9dbcb, commit 416e42e; N8 af6e4f324583409ea365b6ea1c07d2ae; N11 commit 9184579")
 HIST_MIN = pd.Timedelta(days=REGRA["ref_dias"]) + pd.Timedelta(hours=1)
 LOG = "sombra_mancal_log.csv"
 
@@ -60,15 +61,15 @@ def serie_mancal(g: pd.DataFrame) -> pd.DataFrame:
 
 
 def serie_rapida(g: pd.DataFrame) -> pd.DataFrame:
-    """Camada rápida (N7). g = grade de 2 min do pacote, com NGP_A. Não depende da máscara do pacote (usa o NGP)."""
-    tag, ngp = REGRA["tag"], RAPIDA["tag_ngp"]
+    """Camada rápida (N7). g = grade de 2 min do pacote. "Ligada" vem do RUNNING_A (N11), sem o T5 nem o blackout."""
+    tag, tl = REGRA["tag"], RAPIDA["tag_ligado"]
     g = g.asfreq(ci.GRID)
     _, estavel, _, _ = ci._mascara(g)
     estavel = estavel.reindex(g.index).fillna(False).astype(bool)
     lo, hi = REGRA["faixa_c"]
     ti_e = g[tag].where(estavel & (g[tag] > lo) & (g[tag] < hi))
     ref = ti_e.rolling(f"{REGRA['ref_dias']}D", min_periods=REGRA["ref_min_pontos"]).median().shift(REGRA["atraso_pontos"])
-    lig = (g[ngp] > RAPIDA["ngp_ligado"]).fillna(False)
+    lig = (g[tl] > RAPIDA["ligado_acima"]).fillna(False)
     partida = lig & ~lig.shift(fill_value=False)
     t0 = pd.Series(g.index, index=g.index).where(partida).ffill()
     hs = ((g.index - t0).dt.total_seconds() / 3600).where(lig)
@@ -95,10 +96,10 @@ def main() -> int:
     print("[SOMBRA mancal] NÃO É ALARME OPERACIONAL: só registro para avaliação.")
     g = ci.preparar_grade(ci.carregar_dados(a.csv))
     s = serie_mancal(g)
-    if RAPIDA["tag_ngp"] in g:
+    if RAPIDA["tag_ligado"] in g:
         s = s.join(serie_rapida(g))
     else:
-        print(f"        AVISO: o CSV não tem {RAPIDA['tag_ngp']}; a camada rápida fica INDISPONÍVEL (só a lenta roda).")
+        print(f"        AVISO: o CSV não tem {RAPIDA['tag_ligado']}; a camada rápida fica INDISPONÍVEL (só a lenta roda).")
         s["alarme_rapido"] = False
     s["alarme_sombra"] = s["alarme_mancal"] | s["alarme_rapido"]
     corte = s.index[-1] - pd.Timedelta(days=a.dias)
