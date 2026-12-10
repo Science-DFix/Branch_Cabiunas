@@ -94,7 +94,8 @@ def main():
     ap.add_argument("--saida", default=str(AQUI / "n11_resultado.json"))
     a = ap.parse_args()
     rm = Path(a.local).expanduser()
-    raw = pd.concat([pd.read_parquet(p) for p in sorted((rm / "interp_30s").glob("*.parquet"))]).sort_index().astype("float64")
+    cols = [sm.REGRA["tag"], sm.RAPIDA["tag_ngp"], "RUNNING_A", "T5_AVG_A"]          # só o que a camada rápida lê
+    raw = pd.concat([pd.read_parquet(p, columns=cols) for p in sorted((rm / "interp_30s").glob("*.parquet"))]).sort_index().astype("float64")
     g = ci.preparar_grade(raw).asfreq(ci.GRID)
     from clearml import Task
     r7 = pd.read_parquet(Task.get_task(task_id=TASK_N7).artifacts["rapido"].get_local_copy())["alarme_rapido"].astype(bool)
