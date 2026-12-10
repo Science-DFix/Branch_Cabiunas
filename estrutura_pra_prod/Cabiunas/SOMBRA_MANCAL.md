@@ -1,4 +1,4 @@
-# Modo sombra: alarme dedicado do mancal (TI_0305) do TC-33003A
+# Modo sombra: alarmes dedicados do mancal (TI_0305) do TC-33003A, camada lenta e rápida
 
 **Não é alarme operacional.** Roda ao lado da inferência oficial, só registra, e não muda o CSV nem o JSON do
 dashboard. Script: `scripts/sombra_mancal.py`.
@@ -7,6 +7,8 @@ dashboard. Script: `scripts/sombra_mancal.py`.
 
 - 7 dos 10 trips do registro (2024–2026) são do mancal radial LNA do compressor. São 6 por TAHH_6240305, mais o
   29/04/2025, que terminou em extinção de chama com o mancal a 124,8 °C.
+- Os trips de mancal são de dois tipos: **lentos** (o mancal fica acima do normal por horas) e **súbitos** (sobe
+  ~40 °C em ~20 min: 17/01/2024, 17/03 e 09/12/2025).
 - Nos trips de subida lenta, o mancal fica acima do normal por horas. O detector v2 não os pega porque o TI_0305 entra
   diluído no canal `t`, e o voto exige `sp` ou `vb`.
 
@@ -24,6 +26,16 @@ dashboard. Script: `scripts/sombra_mancal.py`.
 | 29/04/2025 | 6,0 h |
 | 01/09/2026 | 4,6 h |
 
+**Camada rápida (desde a `sombra-mancal/2`, 10/12/2026).**
+
+| Teste (projeto TesteMLCab) | Resultado |
+|---|---|
+| N7 `7e0c298e19df457e8f7b83f727d9dbcb`: rápida, R calibrado às cegas em 2024 | avisa os súbitos com 10–14,5 min (17/03 e 09/12/2025); sozinha, 0,70 FP/mês no desenvolvimento |
+| N8 `af6e4f324583409ea365b6ea1c07d2ae`: **v2.2 do Thallys OU rápida**, na régua dele (16 composições) | **7/7 trips em todas** (v2.2: 6,75; perde o 09/12 em 4), com **+0,203 aviso falso/mês** |
+
+O ganho da rápida é de minutos, não de horas. A regra dela foi explorada num período que já incluía o 09/12. Só
+o limiar foi calibrado às cegas.
+
 **Por que ainda não vai para produção:**
 - os acertos do desenvolvimento são todos de abril de 2025, quase um episódio só de desgaste;
 - o 01/09/2026 foi olhado antes do teste, então não vale como validação limpa;
@@ -37,7 +49,15 @@ dashboard. Script: `scripts/sombra_mancal.py`.
    - Só conta onde o pacote vigia: máscara oficial, com o blackout de 6 h após religar.
 3. **Origem do limiar:** calibrado sem olhar trips, pela taxa de ≤ 0,5 episódio/mês em 2024.
 
-**Mudar qualquer número cria uma versão nova e zera a contagem.**
+**Camada rápida** (`sombra-mancal/2`; precisa de `NGP_A` no CSV; sem ele, só a lenta roda e a saída avisa):
+1. `ligado` = NGP_A > 60. `hs` = horas desde a última partida pelo NGP. Se a máquina já está ligada no começo da
+   entrada, conta como partida no primeiro instante.
+2. **Alarme:** o TI_0305 subiu mais de **4,0 °C em 10 min**, E está mais de 5 °C acima da mesma referência da lenta,
+   E `hs` ≥ 2 h. Depois de aceso, segura 30 min.
+3. **Origem:** R = 4,0 °C/10 min calibrado sem olhar trips (≤ 0,5 episódio/mês em 2024). Os outros números foram
+   fixados na exploração da N7.
+
+O alarme da sombra é **lenta OU rápida**. **Mudar qualquer número cria uma versão nova e zera a contagem.**
 
 ## Como rodar
 
@@ -49,8 +69,10 @@ python3 scripts/sombra_mancal.py --csv dados/.../data_..._raw.csv --dias 7
 ```
 
 **Saídas:**
-- `tc33003a_sombra_mancal.csv`: `mc`, `alarme_mancal` e `vigiado` dos últimos `--dias`.
-- `sombra_mancal_log.csv`: os episódios, acumulados entre execuções e sem duplicar.
+- `tc33003a_sombra_mancal.csv`: `mc`, `alarme_mancal` (lenta), `vigiado`, `sobe10`, `acima_ref`, `hs`,
+  `alarme_rapido` e `alarme_sombra` dos últimos `--dias`.
+- `sombra_mancal_log.csv`: os episódios, com a coluna `camada` (lenta ou rápida), acumulados entre execuções e sem
+  duplicar. Um log da `/1` é aceito: os episódios dele viram camada lenta.
 
 ## Protocolo de acompanhamento (decidido em 07/12/2026, antes de qualquer dado novo)
 
@@ -62,9 +84,10 @@ O acompanhamento começa no primeiro dado depois de 21/11/2026 (o fim da remessa
   serve para classificar.
 
 Para cada trip, anotar:
-- se a sombra estava em alarme até o trip;
+- se a sombra estava em alarme até o trip, e por qual camada;
 - a antecedência;
-- se o v2 pegou.
+- se o detector oficial pegou (a v2.2 do Thallys, série de alta prioridade, é a referência desde 10/12/2026);
+- se o trip é **súbito** (subida de > 20 °C em ≤ 30 min antes do trip), também medido depois, só para classificar.
 
 **2. A cada episódio da sombra sem trip nas 48 h seguintes:**
 - conta como falso alarme;
@@ -76,8 +99,15 @@ Para cada trip, anotar:
 - **(b)** entre os trips de mancal lentos novos, ≥ 2 pegos com antecedência ≥ 1 h, e nenhum perdido além de 1;
 - **(c)** falsos alarmes da sombra sozinha ≤ 1/mês no período.
 
+Para a **camada rápida**, à parte, as três juntas:
+- **(a')** ≥ 6 meses de sombra;
+- **(b')** entre os trips de mancal súbitos novos que o detector oficial não pegar, ≥ 1 pego pela rápida com ≥ 5 min;
+  e, entre todos os súbitos novos, nenhum perdido pela rápida além de 1;
+- **(c')** custo da rápida somada ao detector oficial ≤ +0,6 aviso falso/mês (o teto da N8).
+
 **4. Rebaixamento** (a sombra é encerrada e o resultado registrado), em qualquer destes casos:
 - falsos alarmes > 2/mês por 3 meses seguidos;
 - 2 trips de mancal lentos seguidos perdidos.
+- Só a camada rápida: falsos alarmes dela > 1,5/mês por 3 meses seguidos, ou 2 súbitos seguidos perdidos.
 
 **5. Registro.** Cada atualização vai para `testes_remessa_dez2026/IDS.md`, com data e hora.
