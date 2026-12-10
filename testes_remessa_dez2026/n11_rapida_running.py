@@ -24,8 +24,12 @@ PRÉ-REGISTRO
 
 Uso:
   python testes_remessa_dez2026/n11_rapida_running.py --local ~/FRENTE_THALLYS/NOVOS_DADOS/levantamento
+  python testes_remessa_dez2026/n11_rapida_running.py --enqueue
 """
+from clearml import Task  # noqa: F401  (antes do argparse: o worker injeta argumentos por patch)
 import argparse
+import os
+import subprocess
 import json
 import sys
 from pathlib import Path
@@ -40,6 +44,8 @@ import cabiunas_inference as ci  # noqa: E402
 import sombra_mancal as sm  # noqa: E402
 
 TASK_N7 = "7e0c298e19df457e8f7b83f727d9dbcb"
+NGP, NGP_LIGADO = "NGP_A", 60.0          # a regra da N7 (sombra-mancal/2); o pacote já está na /3
+NOME = "frente_thallys | N11 camada rápida com RUNNING_A no lugar de NGP_A (sombra-mancal/3)"
 JANELA = pd.Timedelta(hours=48)
 
 
@@ -88,21 +94,15 @@ def regua(eps, trips):
     return lead, falsos
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--local", required=True, help="pasta com interp_30s/")
-    ap.add_argument("--saida", default=str(AQUI / "n11_resultado.json"))
-    a = ap.parse_args()
-    rm = Path(a.local).expanduser()
-    cols = [sm.REGRA["tag"], sm.RAPIDA["tag_ngp"], "RUNNING_A", "T5_AVG_A"]          # só o que a camada rápida lê
+def executa(rm, saida):
+    cols = [sm.REGRA["tag"], NGP, "RUNNING_A", "T5_AVG_A"]          # só o que a camada rápida lê
     raw = pd.concat([pd.read_parquet(p, columns=cols) for p in sorted((rm / "interp_30s").glob("*.parquet"))]).sort_index().astype("float64")
     g = ci.preparar_grade(raw).asfreq(ci.GRID)
     if g.index.tz is None:                                                    # a remessa vem em UTC sem fuso
         g.index = g.index.tz_localize("UTC")
-    from clearml import Task
     r7 = pd.read_parquet(Task.get_task(task_id=TASK_N7).artifacts["rapido"].get_local_copy())["alarme_rapido"].astype(bool)
     idx = r7.index
-    atual = rapida(g, g[sm.RAPIDA["tag_ngp"]] > sm.RAPIDA["ngp_ligado"]).reindex(idx).fillna(False)
+    atual = rapida(g, g[NGP] > NGP_LIGADO).reindex(idx).fillna(False)
     var = rapida(g, g["RUNNING_A"] > 0.5).reindex(idx).fillna(False)
     res = {}
     res["C0"] = dict(ok=int((atual != r7).sum()) == 0, pontos_dif=int((atual != r7).sum()), pontos=len(idx))
@@ -121,7 +121,38 @@ def main():
     res["veredito"] = ("INVÁLIDO" if not ok["C0"] else "EQUIVALENTE" if all(ok.values()) else "NÃO EQUIVALENTE")
     for k, v in res.items():
         print(k, v, flush=True)
-    Path(a.saida).write_text(json.dumps(res, indent=1, ensure_ascii=False, default=str))
+    Path(saida).write_text(json.dumps(res, indent=1, ensure_ascii=False, default=str))
+    return res
+
+
+def main():
+    sys.path.insert(0, str(AQUI))
+    import n1_funcional_remessa as n1
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--local", help="pasta com interp_30s/ (roda local, sem Dataset)")
+    ap.add_argument("--enqueue", action="store_true")
+    ap.add_argument("--remessa", default=n1.DS_REMESSA)
+    ap.add_argument("--saida", default=str(AQUI / "n11_resultado.json"))
+    a = ap.parse_args()
+    if a.local:
+        executa(Path(a.local).expanduser(), a.saida)
+        return
+    if a.enqueue:
+        t = Task.init(project_name="TesteMLCab", task_name=NOME)
+        t.set_base_docker("python:3.12-slim", docker_setup_bash_script=["apt-get update -qq", "apt-get install -y -qq libgomp1"])
+        t.set_packages(n1.PACOTES + ["scipy"])
+        t.set_parameters({"General/remessa": a.remessa})
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=AQUI, text=True).strip()
+        t.set_script(repository="git@github.com:Science-DFix/Branch_Cabiunas.git",
+                     branch="pacote-oficial/respostas-engenharia", commit=commit)
+        t.execute_remotely(queue_name="default")
+    if os.environ.get("CLEARML_TASK_ID"):
+        tk = Task.init(project_name="TesteMLCab", task_name=NOME)
+        a.remessa = tk.get_parameter("General/remessa") or a.remessa
+        from clearml import Dataset
+        saida = "/tmp/n11_resultado.json"
+        executa(Path(Dataset.get(dataset_id=a.remessa).get_local_copy()), saida)
+        tk.upload_artifact("n11_resultado", artifact_object=saida)
 
 
 if __name__ == "__main__":
