@@ -86,8 +86,13 @@ def prepara_regua(M113):
 
 
 def serie_nossa(task_id, nome, idx):
-    from clearml import Task
-    s = pd.read_csv(Task.get_task(task_id=task_id).artifacts[nome].get_local_copy(), index_col=0, parse_dates=True)
+    local = os.environ.get("N8_SERIES_NOSSAS")                            # pasta com <nome>.csv.gz (task do Cica)
+    if local:
+        arq = Path(local) / f"{nome}.csv.gz"
+    else:
+        from clearml import Task
+        arq = Task.get_task(task_id=task_id).artifacts[nome].get_local_copy()
+    s = pd.read_csv(arq, index_col=0, parse_dates=True)
     if s.index.tz is None:
         s.index = s.index.tz_localize("UTC")
     s = s.reindex(pd.DatetimeIndex(idx))
