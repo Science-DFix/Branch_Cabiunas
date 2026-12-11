@@ -105,11 +105,10 @@ def paradas(r):
 
 
 def com_protecao(par, a):
-    ap = a.loc[a["prot"], "t"].to_numpy()
+    ap = pd.DatetimeIndex(a.loc[a["prot"], "t"])
     out = []
     for t in par:
-        lo, hi = np.datetime64(t - pd.Timedelta(seconds=180)), np.datetime64(t + pd.Timedelta(seconds=30))
-        out.append(bool(((ap >= lo) & (ap <= hi)).any()))
+        out.append(bool(((ap >= t - pd.Timedelta(seconds=180)) & (ap <= t + pd.Timedelta(seconds=30))).any()))
     return np.array(out, dtype=bool)
 
 
@@ -120,8 +119,7 @@ def alarmes_planta(a, r, par):
     on = (r > 0.5).astype(float).where(r.notna())
     on30 = on.rolling("30min").min()                                  # ligada em todos os medidos dos últimos 30 min
     x = x[on30.reindex(x["t"], method="ffill").to_numpy() == 1.0]
-    pv = par.to_numpy()
-    longe = [not (np.abs(pv - np.datetime64(t)) <= np.timedelta64(10, "m")).any() for t in x["t"]]
+    longe = [not (abs(par - t) <= pd.Timedelta(minutes=10)).any() for t in x["t"]]
     return x[np.array(longe, dtype=bool)]
 
 
