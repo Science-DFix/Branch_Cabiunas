@@ -1,0 +1,278 @@
+{
+ "C0": {
+  "ok": true,
+  "trips_com_protecao_mais3h": 10,
+  "trips_com_protecao_0h": 0
+ },
+ "C1": {
+  "ok": true,
+  "achados": 10,
+  "de": 10,
+  "nao_achados": []
+ },
+ "trips_no_diario": {
+  "total": 40,
+  "no_registro": 10,
+  "fora_do_registro": 30,
+  "paradas_total": 80,
+  "paradas_sem_protecao": 40,
+  "lista_fora": [
+   {
+    "t": "2024-03-15 00:08:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-04-11 18:15:30+00:00",
+    "alarmes": [
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2024-09-17 23:01:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-09-24 21:44:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama",
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2024-09-25 20:37:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-10-04 11:35:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-10-06 23:31:30+00:00",
+    "alarmes": [
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2024-10-19 22:53:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-11-19 01:54:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-12-15 17:13:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2024-12-31 02:56:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-01-08 17:58:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-01-21 11:34:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-02-27 20:34:00+00:00",
+    "alarmes": [
+     "PDAHH6240305 Pr.Dif.Mt.Alta Vaz. Selo Prim."
+    ]
+   },
+   {
+    "t": "2025-03-06 20:27:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-03-18 14:17:00+00:00",
+    "alarmes": [
+     "TAHH_6240305 Temp.Mt.Alta Manc.Rad.LNA CP"
+    ]
+   },
+   {
+    "t": "2025-04-15 19:57:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama",
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2025-04-18 14:25:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama",
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2025-04-19 16:43:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama",
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2025-04-19 19:25:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama",
+     "TAHH_6240017 Temp.Mt.Alta Desc.Jus.Permut."
+    ]
+   },
+   {
+    "t": "2025-04-21 20:47:30+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-04-25 12:34:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-04-27 22:42:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-06-03 07:46:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-06-30 16:51:30+00:00",
+    "alarmes": [
+     "TAHH_6240206 Temp. Mt.Alta Gás Descarga"
+    ]
+   },
+   {
+    "t": "2025-10-20 19:29:00+00:00",
+    "alarmes": [
+     "CPAHH6240005_A TRIP-Pr.Mt.Alta Tub.GR (2/3)"
+    ]
+   },
+   {
+    "t": "2025-11-24 12:22:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2025-12-09 02:05:00+00:00",
+    "alarmes": [
+     "PDHH_6240323 TRIP - Extinção de Chama"
+    ]
+   },
+   {
+    "t": "2026-01-14 19:20:00+00:00",
+    "alarmes": [
+     "LAHH51353A_A TRIP-Nv.Mt.Alto Vaso Gás Comb."
+    ]
+   },
+   {
+    "t": "2026-01-23 20:48:30+00:00",
+    "alarmes": [
+     "PAHH_6240204 TRIP -Pr.Mt.Alta Desc. Comp."
+    ]
+   }
+  ]
+ },
+ "linha_de_base": {
+  "n": 2000,
+  "fracoes": {
+   "A": 0.0695,
+   "B": 0.093,
+   "C": 0.4595,
+   "D": 0.378
+  }
+ },
+ "H1": {
+  "veredito": "INCONCLUSIVO",
+  "A_nos_31": 4,
+  "de": 31,
+  "fracao": 0.12903225806451613,
+  "base_A": 0.0695,
+  "p": 0.16568816253819973,
+  "revisado_por_camada": {
+   "v22": 13,
+   "lenta": 8,
+   "rapida": 6
+  },
+  "revisado_uniao": "16 de 20"
+ },
+ "H2": {
+  "v22": {
+   "n": 15,
+   "contagem": {
+    "A": 2,
+    "B": 2,
+    "C": 5,
+    "D": 6
+   },
+   "p_B": 0.4130415784870525,
+   "p_C": 0.893770332497997
+  },
+  "lenta": {
+   "n": 8,
+   "contagem": {
+    "A": 0,
+    "B": 3,
+    "C": 3,
+    "D": 2
+   },
+   "p_B": 0.03149835835774954,
+   "p_C": 0.7957753253949995
+  },
+  "rapida": {
+   "n": 8,
+   "contagem": {
+    "A": 2,
+    "B": 3,
+    "C": 1,
+    "D": 2
+   },
+   "p_B": 0.03149835835774954,
+   "p_C": 0.9927160729715202
+  },
+  "uniao": {
+   "n": 20,
+   "contagem": {
+    "A": 4,
+    "B": 4,
+    "C": 5,
+    "D": 7
+   },
+   "p_B": 0.10892408450781153,
+   "p_C": 0.984665479474317
+  }
+ },
+ "acertos_com_trip_no_diario": "16 de 21",
+ "veredito": "INCONCLUSIVO"
+}
