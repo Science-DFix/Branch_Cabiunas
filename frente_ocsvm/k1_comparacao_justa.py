@@ -109,7 +109,7 @@ def regua(pasta, sv22, saida):
     alvo7 = list(R["alvo7"])
 
     # C0b fuso
-    oc_trips = [pd.Timestamp(t) for t in info["trips_oc_utc"]]
+    oc_trips = [pd.Timestamp(t).tz_localize("UTC") for t in info["trips_oc_utc"]]
     c0b = {str(t): min(abs((t - x).total_seconds()) for x in oc_trips) / 60 for t in alvo7}
     c0b_ok = all(v <= 2 for v in c0b.values())
 
