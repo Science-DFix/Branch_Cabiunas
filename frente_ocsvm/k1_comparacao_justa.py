@@ -42,6 +42,23 @@ DESCRITIVO: versão B; trecho 24 (avisos/730 h); fora da amostra da OC; lead por
 EXPECTATIVAS: C0 ~90 %. det_OC = 7 ~65 % (o 26/02 não conta; o risco é a fusão de 48 h ou o vigiado). H1 "empata"
   ~80 % (a v2.2 já tem 6,75 de 7). H2 "mais cara" ~60 %, "parecida" ~35 %. H3: V22 acima do acaso ~85 %; OC ~45 % (o
   canal 4 fica aceso ~47 % do tempo e infla p_acaso).
+RESULTADO (13/12/2026, local; pré-registro c437397, correção de execução no C0b sem mudar critérios). C0a, C0b
+  (0 min nos 7) e C0c (16 de 16) PASSAM.
+  Versão A (régua r):   det   início banda avisos falsos  /730 h  horas em alarme  p_acaso   P
+    V22 (média 16)     6,75   5,0   4,0     13,25        1,185      1.531          0,19    <0,001
+    OC                 7      7     7       46           4,061        124          0,27     0,0001
+  H1 EMPATA (7 contra 6,75). H2 OC MAIS CARA (razão 3,43). H3: as duas acima do acaso (V22 nas 16 composições).
+  Versão B (mesmo vigiado): OC 6 de 7, banda 5, 26 avisos falsos (2,36/730 h); V22 6,75, 1,25/730 h.
+  Trecho 24 (07/2024-01/2025, treino da OC): OC 5,25 avisos/730 h, V22 0,63.
+  Fora da amostra da OC (jul/2025-abr/2026): OC 2 de 2, 3,63/730 h; V22 1,75 de 2, 1,16/730 h.
+  Lead (h): OC 33,8 / 31,2 / 43,2 / 19,8 / 36,7 / 13,7 / 8,3; V22 48,0 / 39,6 / 27,3 / 27,0 / 37,5 / 8,8 / 31,4 (12 de 16).
+  Com o 26/02/2026 como alvo: OC 8 de 8 e 45 avisos falsos; V22 7,25.
+  PLACAR: ACERTEI C0, H1 empata (~80 %), H2 mais cara (~60 %), H3 V22. ERREI: H3 da OC (previ ~45 %; deu acima do acaso),
+  det_OC = 7 (~65 %, acertei). Não previ a perda de 1 trip na versão B nem as horas em alarme 12 vezes menores na OC.
+  LEITURA: na mesma régua a OC não detecta mais (7 contra 6,75), mas tem toda a antecedência dentro da banda (7 de 7,
+  contra 4). O custo depende da unidade: em número de avisos falsos a OC é 3,4 vezes mais cara; em horas de alarme é ~12
+  vezes mais barata, porque os avisos dela são curtos (~1-2 h) e os da v2.2 duram dias. A lembrança "acerta mais e tem
+  muito mais FP" vale só em parte: muito mais avisos, não mais trips.
 LIMITES: 7 trips; as duas pipelines tiveram a camada de decisão escolhida olhando esses trips; a OC é dentro da amostra
   até 06/2025. O teste limpo é o K2 (dado novo).
 
