@@ -134,7 +134,7 @@ def main():
     if a.local:
         executa(Path(a.local[0]), Path(a.local[1]), a.so_prepara)
         return
-    if a.enqueue:
+    if a.enqueue and not os.environ.get("CLEARML_TASK_ID"):  # no worker o --enqueue volta pelos argumentos
         raiz = AQUI.parent
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=raiz, text=True).strip()
         remoto = subprocess.check_output(["git", "ls-remote", "cabiunas", f"refs/heads/{BRANCH}"], cwd=raiz, text=True)
