@@ -161,6 +161,13 @@ em `de18d60`.
 Uma entrada por teste, da mais recente para a mais antiga: data, abordagem, script, commit do
 pré-registro, resultado, decisão.
 
+### 18/12/2026 — K3, OCSVM como 4ª camada dos níveis de alerta (local) — NÃO ENTRA (H1 neutro, H2 não serve, H3 não separa)
+
+Pré-registro `c437397`; implementação em `testes_remessa_dez2026/k3_niveis_ocsvm.py` (pacote). C0 passa. Com a OC, o
+corroborado pega 7 de 7 (ganha o 04/11/2025), mas cai de 0,57 para 0,28 de precisão e vai de 0,40 para 1,60 aviso
+falso/mês. O cruzado (CORR_X) fica igual (0,29). O OC2 (>= 2 OCSVM juntos) só pega os 2 trips de fora da amostra.
+A OCSVM não serve de confirmação independente da v2.2 e da sombra.
+
 ### 18/12/2026 — K2d, diagnóstico do K2b que falhou — NENHUMA VARIANTE EXPLICA; AS BASES DIFEREM (texto de falha, relógio de 2024, paradas)
 
 Script `frente_ocsvm/k2d_diagnostico.py`, pré-registro `9cf860f`; tasks V0 `8af6b907`, V1 `41322c96`, V2 `46ebd1d9`,

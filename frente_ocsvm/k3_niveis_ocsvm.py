@@ -38,4 +38,16 @@ EXPECTATIVAS: C0 ~90 %. H1: MELHORA ~25 %, NEUTRO ~45 %, PIORA ~30 % (a OC tem m
   concordâncias espúrias). H2 serve ~30 %. H3 separa ~30 %.
 LIMITES: 7 trips; intervalos largos (N13: 0,29-0,81); a OC é dentro da amostra até 06/2025; a OC não cobre 2026 sem o K2.
 IMPLEMENTAÇÃO: depois do K1 (usa a série dele), sem mudar este docstring; reusa `n13_niveis_de_alerta.py`.
+RESULTADO (18/12/2026, local; implementação em pacote-respostas-engenharia/testes_remessa_dez2026/k3_niveis_ocsvm.py)
+  C0 PASSA (CORR3 sem restrição = DUPLA do N13: 6,0 de 7, 0,402 aviso falso/mês). Régua r, médias nas 16 composições:
+                det    avisos falsos  /730 h   precisão (Wilson 95 %)
+    CORR3       6,0       4,5         0,404    0,573 (0,30-0,81)
+    CORR4       7,0      18,25        1,596    0,279 (0,14-0,47)
+    CORR_X      7,0      17,25        1,509    0,291 (0,15-0,49)
+    OC          7,0      46           4,061    0,132
+    OC2         2,0      26           2,295    0,071
+  H1 NEUTRO (ganha o 04/11/2025, mas a precisão cai à metade e o custo quadruplica). H2 NÃO SERVE. H3 NÃO SEPARA
+  (o OC2 perde os 5 trips de dentro da amostra, como no B3). DECISÃO: a OC NÃO ENTRA NA PIPELINE como confirmação.
+  PLACAR: acertei C0, H2 (~70 % "não serve") e H3 (~70 %); H1 NEUTRO era o mais provável (~45 %).
+  Ressalva: a série da OC tem 2024 3 h deslocado (K2d); só toca o trecho 24.
 """
