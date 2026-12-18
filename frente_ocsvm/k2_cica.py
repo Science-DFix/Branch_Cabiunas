@@ -15,6 +15,10 @@ EMENDAS (15/12/2026, antes de converter os sensores ou rodar qualquer coisa do K
      dos 3 canais vira o texto "Comm Fail" (assim a E5 o vê como falha; o caminho numérico o lê como NaN, como antes).
      Conferido antes de rodar: nesses 14 sensores, as 182.144 células não numéricas da remessa são TODAS texto (nenhuma
      "vazio"), então NaN = texto exatamente; só o rótulo do texto se perde, e a E5 não o usa.
+  E3 REFERÊNCIA V0 (18/12/2026, A POSTERIORI, decisão do usuário depois do K2d): o K2b com a referência antiga falhou
+     (task 1066f46e) e o K2d (97e0553) mostrou que a conversão está certa e as bases diferem (texto de falha real na
+     remessa em 10/04/2025, relógio de 2024 no CSV antigo, paradas). O K2b passa a ser um controle de execução: repetir a
+     V0 do K2d (7/8, 48 FP, 15 inconclusivos). P1, P2, S1-S3 e a régua do Thallys ficam inalterados.
   Os sensores vão em hora local (UTC - 3 h), coluna `data_datetime`, só as 15 colunas que os 3 canais usam
   (14 sensores + RUNNING_A).
 
@@ -85,9 +89,10 @@ def k2b(sens, cat, trips, saida):
     import f1_congelado as F
     *_, met = F.roda(str(sens), str(cat), str(trips), FIM_REF, None)
     det, n, fp = met["falhas_detectadas"], met["n_falhas_catalogadas"], met["n_episodios_falso_positivo"]
-    r = dict(ok=bool(det == 8 and n == 8 and 39 <= fp <= 43), det=det, n_trips=n, fp=fp,
-             inconclusivos=met["n_episodios_inconclusivo"], fp_mes=round(float(met["falso_positivo_por_mes"]), 3),
-             referencia=dict(det=8, fp=41, inconclusivos=25, fp_mes=2.816))
+    inc = met["n_episodios_inconclusivo"]
+    r = dict(ok=bool(det == 7 and n == 8 and fp == 48 and inc == 15), det=det, n_trips=n, fp=fp,  # emenda E3: repete a V0
+             inconclusivos=inc, fp_mes=round(float(met["falso_positivo_por_mes"]), 3),
+             referencia=dict(det=7, fp=48, inconclusivos=15, fp_mes=3.281, origem="K2d V0, task 8af6b907"))
     (saida / "k2b_resultado.json").write_text(json.dumps(r, indent=1, ensure_ascii=False))
     print("K2b", json.dumps(r, ensure_ascii=False), flush=True)
     return r
