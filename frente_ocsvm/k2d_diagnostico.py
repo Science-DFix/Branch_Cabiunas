@@ -23,6 +23,27 @@ EXPECTATIVAS: V0 repete ~95 %. V1 explica ~35 % (a queda de 25 para 15 inconclus
   votos). V2 explica ~30 %. V3 ~45 %. Nenhuma ~40 %.
 EXECUÇÃO: Cica, uma task por variante (~27 min e ~7 GB cada).
 
+RESULTADO (18/12/2026; tasks V0 8af6b907, V1 41322c96, V2 46ebd1d9, V3 b875c527; pré-registro 9cf860f)
+          det   FP  inconcl.  FP/mês
+    V0    7/8   48     15     3,281   (repete o K2b: execução OK)
+    V1    8/8   51     16     3,487
+    V2    7/8   48     15     3,281   (= V0: o clip não importa)
+    V3    8/8   51     16     3,487   (= V1)
+  NENHUMA EXPLICA no critério (FP fora de 39-43). PLACAR: acertei V0 (~95 %); errei a ordem (apostei mais em V3/V2).
+  DIAGNÓSTICO (a posteriori, só com a remessa e a lista de episódios da produção, que é resultado e não dado):
+  (1) Os modelos leem a remessa igual: em V1 os 8 trips nascem no MESMO minuto da produção (25/02 22:51 ... 26/02 11:47).
+  (2) O 11/04/2025 cai pela E5, não por erro da conversão: a remessa tem "Out of Serv" em 12 dos 14 sensores em
+      10/04/2025 17:56-19:07 (hora local); a janela de 6 h da E5 cobre o nascimento do episódio (21:14). O CSV antigo não
+      tinha esse texto ali (a produção com E5 manteve 8/8). A E2 é fiel: o texto existe, só o rótulo se perdeu.
+  (3) 12 episódios sem par, quase todos de 2024, nascem exatamente 3 h ANTES dos da produção (ex.: 31/08/2024 10:31 x
+      13:31). Coerente com o relatório da EDA da remessa (N1): no CSV antigo, 2024 estava em UTC e 2025-26 em hora local.
+      Na remessa tudo vai para hora local; na produção, 2024 ficou 3 h fora do catálogo do canal 4.
+  (4) 5 inconclusivos da produção em 2025 viram FP: na remessa não há parada nas 48 h seguintes (RUNNING_A = 1 e
+      TC382_03_A > 150 o tempo todo). Não dá para ver, sem o CSV antigo, o que ele tinha ali (lacuna ou zero).
+  LEITURA: o K2b não falha por defeito da conversão, e sim porque as duas bases diferem em texto de falha, relógio de 2024
+  e paradas. A régua de referência da produção (8/8, 41 FP) não vale para a remessa. Pela regra fixada, o K2 segue
+  INVÁLIDO; reabri-lo com outra referência (V0 = a congelada na remessa) é emenda a posteriori e fica para o usuário.
+
 Uso:  python frente_ocsvm/k2d_diagnostico.py --enqueue V0 V1 V2 V3
 """
 from clearml import Task  # noqa: F401  (antes do argparse: o worker injeta argumentos por patch)

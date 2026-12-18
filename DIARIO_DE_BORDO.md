@@ -161,6 +161,28 @@ em `de18d60`.
 Uma entrada por teste, da mais recente para a mais antiga: data, abordagem, script, commit do
 pré-registro, resultado, decisão.
 
+### 18/12/2026 — K2d, diagnóstico do K2b que falhou — NENHUMA VARIANTE EXPLICA; AS BASES DIFEREM (texto de falha, relógio de 2024, paradas)
+
+Script `frente_ocsvm/k2d_diagnostico.py`, pré-registro `9cf860f`; tasks V0 `8af6b907`, V1 `41322c96`, V2 `46ebd1d9`,
+V3 `b875c527`. Só dado novo (remessa): sensores, canal 4 e trips; do passado, só os modelos congelados e os números.
+
+| Variante | det | FP | inconcl. | FP/mês |
+|---|---|---|---|---|
+| V0 = K2b | 7/8 | 48 | 15 | 3,28 |
+| V1 sem E2 | 8/8 | 51 | 16 | 3,49 |
+| V2 clip congelado | 7/8 | 48 | 15 | 3,28 |
+| V3 V1 + V2 | 8/8 | 51 | 16 | 3,49 |
+
+- Sem a E2, os 8 trips nascem no mesmo minuto da produção: os modelos leem a remessa igual.
+- O 11/04/2025 cai pela E5: a remessa tem "Out of Serv" em 12 dos 14 sensores em 10/04 17:56–19:07 (local), e a janela de
+  6 h cobre o nascimento do episódio (21:14). O CSV antigo não tinha esse texto ali.
+- 12 episódios de 2024 nascem 3 h antes dos da produção: confirma que o CSV antigo tinha 2024 em UTC (relatório da EDA,
+  N1). Na produção, 2024 ficou 3 h fora do catálogo do canal 4.
+- 5 inconclusivos de 2025 viram FP: a remessa não mostra parada nas 48 h seguintes.
+
+**Decisão pendente (usuário):** o K2 segue INVÁLIDO pela regra. Para reabri-lo seria preciso trocar a referência pela
+congelada na remessa (V0: 7/8, 48 FP), como emenda a posteriori.
+
 ### 27/11/2026 — Revisão do texto do Thallys (8 perguntas) para o Marcos Paulo (frente Thallys)
 - **Pedido (27/11, 19:01):** o Thallys pediu para conferir o texto das 8 respostas antes de mandar ao Marcos Paulo.
 - **Fonte:** branch `feat/pacote-respostas-engenharia` do SIMPred-Petrobras/cabiunas-models, ponta `3a67aaa`
