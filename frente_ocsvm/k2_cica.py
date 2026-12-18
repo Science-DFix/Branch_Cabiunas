@@ -48,7 +48,7 @@ PACOTES = ["clearml", "numpy==2.3.5", "pandas==2.2.3", "scikit-learn==1.8.0", "s
 FIM_REF = "2026-04-20"
 
 
-def prepara(rm: Path, saida: Path):
+def prepara(rm: Path, saida: Path, e2: bool = True):
     import f1_congelado as F
     import k2_conversao as K
     import comum as C
@@ -64,7 +64,8 @@ def prepara(rm: Path, saida: Path):
     d = d[~d.index.duplicated()]
     nan = d[sens].isna()
     d = d.astype(object)
-    d[sens] = d[sens].mask(nan, "Comm Fail")
+    if e2:  # emenda E2 (o K2d testa sem ela)
+        d[sens] = d[sens].mask(nan, "Comm Fail")
     d.index.name = "data_datetime"
     d.to_csv(saida / "sensores_k2.csv", date_format="%Y-%m-%d %H:%M:%S")
     diario = next(rm.glob("Tabela_Alarmes*.csv"))
