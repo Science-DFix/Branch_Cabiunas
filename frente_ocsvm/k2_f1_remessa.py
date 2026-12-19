@@ -29,5 +29,16 @@ EXPECTATIVAS: K2a ~80 % (o diário pode ter mais ou menos linhas que o catálogo
   duas manutenções longas de 2026 (53 d e 59 d) mudam o regime, e a OCSVM não retreina. 01/09 detectado ~70 % (rampa de
   mancal, o canal 4 costuma estar aceso). Na régua do Thallys, OC "mais cara" ~65 %.
 EXECUÇÃO: Cica (o F1 usa ~7 GB e ~27 min; não cabe aqui). Exige a branch no GitHub: o push fica para o usuário confirmar.
+RESULTADO (19/12/2026; task f20424f7, emenda E3 a posteriori = referência V0 do K2d; avaliação k2_avalia.py local)
+  K2b (controle de execução, E3) PASSA: 7/8, 48 FP, 15 inconclusivos (= V0).
+  Período novo (20/04-21/11/2026): só 2,05 meses em operação (as duas manutenções longas). 11 episódios: 6 FP,
+    5 inconclusivos. P2 PASSA: 2,93 FP/mês (IC 95 % 1,08-6,39; 6 FP, n pequeno).
+  P1 (01/09/2026): NÃO detectado na nossa régua (nenhum episódio nasce nas 48 h antes). Na régua do Thallys, conta como
+    detectado (lead 48 h): um episódio aceso antes da janela a toca.
+  S1 REPROVADA (corte 0 %). S2 e S3 "APROVADAS" só porque não há trip detectado (critério vazio): sem valor.
+  Régua do Thallys (trecho 26): OC 4,15 avisos falsos/730 h contra 0,76 da v2.2 da pesquisa (razão 5,5) e 1,82 da do
+    pacote: MAIS CARA.
+  PLACAR: K2b não previsto (a emenda é a posteriori); P2 passa (dei ~40 %); 01/09 detectado (dei ~70 %): ERREI na
+    nossa régua; "mais cara" (~65 %): ACERTEI.
 IMPLEMENTAÇÃO: a seguir, sem mudar nada deste docstring; conversor e avaliação commitados antes de abrir a saída.
 """

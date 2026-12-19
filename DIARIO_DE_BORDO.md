@@ -161,6 +161,12 @@ em `de18d60`.
 Uma entrada por teste, da mais recente para a mais antiga: data, abordagem, script, commit do
 pré-registro, resultado, decisão.
 
+### 19/12/2026 — K2, OCSVM congelada no dado novo (referência V0) — P2 PASSA (2,9 FP/mês, n pequeno), PERDE O 01/09, 5,5x MAIS CARA QUE A v2.2
+
+Task `f20424f7`, emenda E3 (`180a475`). Período novo com só 2,05 meses em operação: 6 FP e 5 inconclusivos.
+O trip de 01/09/2026 não é detectado na nossa régua (na do Thallys, um episódio anterior toca a janela). Na régua do
+Thallys, 4,15 avisos falsos/730 h contra 0,76 (v2.2 pesquisa) e 1,82 (pacote). S2/S3 sem valor (nenhum trip detectado).
+
 ### 18/12/2026 — K3, OCSVM como 4ª camada dos níveis de alerta (local) — NÃO ENTRA (H1 neutro, H2 não serve, H3 não separa)
 
 Pré-registro `c437397`; implementação em `testes_remessa_dez2026/k3_niveis_ocsvm.py` (pacote). C0 passa. Com a OC, o
